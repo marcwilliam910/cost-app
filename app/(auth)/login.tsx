@@ -80,8 +80,9 @@ export default function LoginScreen() {
   return (
     <SafeAreaView className="flex-1 bg-white">
       <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
         className="flex-1"
+        keyboardVerticalOffset={Platform.OS === "ios" ? 64 : 0} // Adjust offset as needed
       >
         <ScrollView
           className="flex-1"
@@ -96,21 +97,24 @@ export default function LoginScreen() {
         >
           <View className="justify-center flex-1 min-h-full px-8">
             <View className="items-center gap-6">
-              {/* Logo */}
-              <Image
-                source={require("../../assets/logo.png")}
-                style={{width: 75, height: 70}}
-                contentFit="contain"
-              />
+              <View className="items-center ">
+                {/* Logo */}
 
-              {/* Header */}
-              <View className="items-center gap-2">
-                <Text className="text-2xl font-bold text-gray-900">
-                  Grow a Business
-                </Text>
-                <Text className="text-base text-center text-gray-600 ">
-                  Smart Costing & Inventory Tracker
-                </Text>
+                <Image
+                  source={require("../../assets/logo.png")}
+                  style={{width: 100, height: 120}}
+                  contentFit="contain"
+                />
+
+                {/* Header */}
+                <View className="items-center gap-2">
+                  <Text className="text-2xl font-bold text-gray-900">
+                    Grow a Business
+                  </Text>
+                  <Text className="text-base text-center text-gray-600 ">
+                    Smart Costing & Inventory Tracker
+                  </Text>
+                </View>
               </View>
 
               {/* Form */}

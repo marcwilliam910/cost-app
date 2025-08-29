@@ -15,7 +15,7 @@ const Header = () => {
           <Image
             source={require("../assets/logo.png")}
             style={{width: 55, height: 50}}
-            contentFit="fill"
+            contentFit="contain"
           />
           <View>
             <Text className="text-lg font-bold">Grow a Business</Text>

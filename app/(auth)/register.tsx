@@ -144,21 +144,24 @@ export default function RegisterScreen() {
         >
           <View className="justify-center flex-1 px-8">
             <View className="items-center gap-6">
-              {/* Logo */}
-              <Image
-                source={require("../../assets/logo.png")}
-                style={{width: 75, height: 70}}
-                contentFit="contain"
-              />
+              <View className="items-center ">
+                {/* Logo */}
 
-              {/* Header */}
-              <View className="items-center gap-2">
-                <Text className="text-2xl font-bold text-gray-900">
-                  Grow a Business
-                </Text>
-                <Text className="text-base text-gray-600">
-                  Smart Costing & Inventory Tracker
-                </Text>
+                <Image
+                  source={require("../../assets/logo.png")}
+                  style={{width: 100, height: 120}}
+                  contentFit="contain"
+                />
+
+                {/* Header */}
+                <View className="items-center gap-2">
+                  <Text className="text-2xl font-bold text-gray-900">
+                    Grow a Business
+                  </Text>
+                  <Text className="text-base text-center text-gray-600 ">
+                    Smart Costing & Inventory Tracker
+                  </Text>
+                </View>
               </View>
 
               {/* Form */}
