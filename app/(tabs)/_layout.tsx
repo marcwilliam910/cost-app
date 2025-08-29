@@ -1,45 +1,60 @@
-import { Tabs } from 'expo-router';
-import React from 'react';
-import { Platform } from 'react-native';
+import Header from "@/components/Header";
+import {useAuth} from "@/context/AuthContext";
+import Ionicons from "@expo/vector-icons/Ionicons";
+import {Redirect, Tabs} from "expo-router";
+import {SafeAreaView} from "react-native-safe-area-context";
 
-import { HapticTab } from '@/components/HapticTab';
-import { IconSymbol } from '@/components/ui/IconSymbol';
-import TabBarBackground from '@/components/ui/TabBarBackground';
-import { Colors } from '@/constants/Colors';
-import { useColorScheme } from '@/hooks/useColorScheme';
+const getIconName = (routeName: string): keyof typeof Ionicons.glyphMap => {
+  const icons: Record<
+    "index" | "recipes" | "inventory" | "alerts",
+    keyof typeof Ionicons.glyphMap
+  > = {
+    index: "trending-up-outline",
+    recipes: "calculator-outline",
+    inventory: "cube-outline",
+    alerts: "notifications-outline",
+  };
+  return icons[routeName as keyof typeof icons];
+};
 
 export default function TabLayout() {
-  const colorScheme = useColorScheme();
+  const {user} = useAuth();
+
+  if (!user) {
+    return <Redirect href="/(auth)/login" />;
+  }
 
   return (
-    <Tabs
-      screenOptions={{
-        tabBarActiveTintColor: Colors[colorScheme ?? 'light'].tint,
-        headerShown: false,
-        tabBarButton: HapticTab,
-        tabBarBackground: TabBarBackground,
-        tabBarStyle: Platform.select({
-          ios: {
-            // Use a transparent background on iOS to show the blur effect
-            position: 'absolute',
+    <SafeAreaView
+      style={{flex: 1, position: "relative"}}
+      edges={["top", "left", "right"]}
+    >
+      <Header />
+      <Tabs
+        screenOptions={({route}) => ({
+          headerShown: false,
+          tabBarIcon: ({focused}) => (
+            <Ionicons
+              name={getIconName(route.name)}
+              size={24}
+              color={focused ? "#10b981" : "#6b7280"}
+            />
+          ),
+          tabBarStyle: {
+            position: "absolute",
+            left: 0,
+            bottom: 0,
+            right: 0,
           },
-          default: {},
-        }),
-      }}>
-      <Tabs.Screen
-        name="index"
-        options={{
-          title: 'Home',
-          tabBarIcon: ({ color }) => <IconSymbol size={28} name="house.fill" color={color} />,
-        }}
-      />
-      <Tabs.Screen
-        name="explore"
-        options={{
-          title: 'Explore',
-          tabBarIcon: ({ color }) => <IconSymbol size={28} name="paperplane.fill" color={color} />,
-        }}
-      />
-    </Tabs>
+          tabBarActiveTintColor: "#0ecc8f", // emerald-500
+          tabBarInactiveTintColor: "#6b7280", // gray-500
+        })}
+      >
+        <Tabs.Screen name="index" options={{title: "Dashboard"}} />
+        <Tabs.Screen name="recipes" options={{title: "Recipes"}} />
+        <Tabs.Screen name="inventory" options={{title: "Inventory"}} />
+        <Tabs.Screen name="alerts" options={{title: "Alerts"}} />
+      </Tabs>
+    </SafeAreaView>
   );
 }

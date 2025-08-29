@@ -1,0 +1,210 @@
+import {useAuth} from "@/context/AuthContext";
+import {Ionicons} from "@expo/vector-icons";
+import {Image} from "expo-image";
+import {router} from "expo-router";
+import React, {useState} from "react";
+import {
+  ActivityIndicator,
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  SafeAreaView,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+
+type FormType = {
+  email: string;
+  password: string;
+};
+
+const validateForm = (form: FormType, setErrors: any) => {
+  const newErrors = {email: "", password: ""};
+  let isValid = true;
+
+  if (!form.email) {
+    newErrors.email = "Email is required";
+    isValid = false;
+  } else if (!/\S+@\S+\.\S+/.test(form.email)) {
+    newErrors.email = "Please enter a valid email";
+    isValid = false;
+  }
+
+  if (!form.password) {
+    newErrors.password = "Password is required";
+    isValid = false;
+  } else if (form.password.length < 8) {
+    newErrors.password = "Password must be at least 8 characters";
+    isValid = false;
+  }
+
+  setErrors(newErrors);
+  return isValid;
+};
+
+export default function LoginScreen() {
+  const {login} = useAuth();
+  const [isSubmitting, setSubmitting] = useState(false);
+  const [form, setForm] = useState({
+    email: "",
+    password: "",
+  });
+  const [errors, setErrors] = useState({
+    email: "",
+    password: "",
+  });
+  const [showPassword, setShowPassword] = useState(false);
+
+  const handleLogin = async () => {
+    if (!validateForm(form, setErrors)) return;
+
+    setSubmitting(true);
+
+    try {
+      await login(form.email, form.password);
+    } catch (error: any) {
+      // Check if the error is an AppwriteException
+      if (error.code === 401) {
+        Alert.alert("Login Failed", "Invalid email or password");
+      } else {
+        Alert.alert("Error", error.message || "An unexpected error occurred");
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <SafeAreaView className="flex-1 bg-white">
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        className="flex-1"
+      >
+        <ScrollView
+          className="flex-1"
+          contentContainerStyle={{
+            flexGrow: 1,
+            justifyContent: "center",
+            minHeight: "100%",
+            paddingBlock: 24,
+          }}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          <View className="justify-center flex-1 min-h-full px-8">
+            <View className="items-center gap-6">
+              {/* Logo */}
+              <Image
+                source={require("../../assets/logo.png")}
+                style={{width: 75, height: 70}}
+                contentFit="contain"
+              />
+
+              {/* Header */}
+              <View className="items-center gap-2">
+                <Text className="text-2xl font-bold text-gray-900">
+                  Grow a Business
+                </Text>
+                <Text className="text-base text-center text-gray-600 ">
+                  Smart Costing & Inventory Tracker
+                </Text>
+              </View>
+
+              {/* Form */}
+              <View className="w-full max-w-sm gap-4 mx-auto">
+                {/* Email Input */}
+                <View className="gap-2">
+                  <Text className="text-base font-medium text-gray-700">
+                    Email
+                  </Text>
+                  <View className="flex-row items-center px-2 border border-gray-200 rounded-lg bg-gray-50">
+                    <Ionicons name="mail-outline" size={20} color="#9CA3AF" />
+                    <TextInput
+                      className="flex-1 ml-3 text-base text-gray-900"
+                      placeholder="Enter your email"
+                      placeholderTextColor="#9CA3AF"
+                      value={form.email}
+                      onChangeText={(email) => setForm({...form, email})}
+                      keyboardType="email-address"
+                      autoCapitalize="none"
+                      autoComplete="email"
+                    />
+                  </View>
+                  {errors.email && (
+                    <Text className="text-sm text-red-500">{errors.email}</Text>
+                  )}
+                </View>
+
+                {/* Password Input */}
+                <View className="gap-2">
+                  <Text className="text-base font-medium text-gray-700">
+                    Password
+                  </Text>
+                  <View className="flex-row items-center px-2 border border-gray-200 rounded-lg bg-gray-50">
+                    <Ionicons
+                      name="lock-closed-outline"
+                      size={20}
+                      color="#9CA3AF"
+                    />
+                    <TextInput
+                      className="flex-1 ml-3 text-base text-gray-900"
+                      placeholder="Enter your password"
+                      placeholderTextColor="#9CA3AF"
+                      value={form.password}
+                      onChangeText={(password) => setForm({...form, password})}
+                      secureTextEntry={!showPassword}
+                      autoComplete="password"
+                    />
+                    <Ionicons
+                      name={showPassword ? "eye-outline" : "eye-off-outline"}
+                      size={20}
+                      color="#9CA3AF"
+                      onPress={() => setShowPassword(!showPassword)}
+                    />
+                  </View>
+                  {errors.password && (
+                    <Text className="text-sm text-red-500">
+                      {errors.password}
+                    </Text>
+                  )}
+                </View>
+
+                {/* Sign In Button */}
+                <Pressable
+                  className="items-center py-3 mt-2 rounded-lg bg-emerald-500"
+                  onPress={handleLogin}
+                  disabled={isSubmitting}
+                >
+                  {isSubmitting ? (
+                    <ActivityIndicator size="small" color="#fff" />
+                  ) : (
+                    <Text className="text-base font-semibold text-white ">
+                      Sign In
+                    </Text>
+                  )}
+                </Pressable>
+
+                {/* Sign Up Link */}
+                <Pressable
+                  className="items-center py-2"
+                  onPress={() => router.replace("/register")}
+                >
+                  {({pressed}) => (
+                    <Text
+                      className={`text-base font-medium text-emerald-500 ${pressed ? "underline" : ""}`}
+                    >
+                      Don't have an account? Sign Up
+                    </Text>
+                  )}
+                </Pressable>
+              </View>
+            </View>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}
