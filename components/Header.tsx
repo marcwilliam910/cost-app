@@ -45,60 +45,103 @@ const Header = () => {
         animationType="fade"
         statusBarTranslucent={true}
       >
-        <View className="items-center justify-center flex-1 bg-black/80">
-          <View className="items-center p-6 bg-white w-80 rounded-2xl">
-            {/* User Avatar */}
-            <View className="items-center justify-center w-16 h-16 mb-4 bg-green-400 rounded-full">
-              <Ionicons name="person-outline" size={24} color="white" />
+        <View className="items-center justify-center flex-1 bg-black/70">
+          <View
+            className="items-center p-8 mx-4 bg-white shadow-2xl rounded-3xl"
+            style={{width: 340}}
+          >
+            <View
+              className="flex items-center justify-center w-24 h-24 mx-auto mb-6 rounded-full shadow-lg"
+              style={{backgroundColor: "#0ecc8f"}}
+            >
+              <View className="flex items-center justify-center w-20 h-20 bg-white rounded-full">
+                <Ionicons name="person" size={32} color="#0ecc8f" />
+              </View>
             </View>
 
-            {/* User Info */}
-            <Text className="mb-1 text-xl font-semibold">
-              {user?.name.toUpperCase()}
-            </Text>
-            <Text className="mb-1 text-gray-600">{user?.email}</Text>
-            <Text className="mb-4 font-semibold text-green-700">
-              {user?.businessName}
-            </Text>
+            <View className="mb-8 text-center">
+              <Text
+                className="mb-2 text-2xl font-bold text-center text-gray-900"
+                style={{letterSpacing: 0.5}}
+              >
+                {user?.name.toUpperCase()}
+              </Text>
+              <Text className="mb-3 text-base text-center text-gray-600">
+                {user?.email}
+              </Text>
+              <View className="self-center px-4 py-2 bg-green-100 rounded-full">
+                <Text className="text-sm font-semibold text-green-700">
+                  {user?.businessName}
+                </Text>
+              </View>
+            </View>
 
-            {/* Edit Profile Button */}
             <Pressable
-              className="flex-row items-center w-full px-4 py-3 mb-2 rounded-lg bg-gray-50"
+              className="flex-row items-center justify-start w-full px-6 py-4 mb-3 border border-gray-200 bg-gray-50 rounded-xl"
               onPress={() => {
                 /* handle edit profile */
               }}
+              style={({pressed}) => ({
+                backgroundColor: pressed ? "#f3f4f6" : "#f9fafb",
+                transform: [{scale: pressed ? 0.98 : 1}],
+              })}
             >
-              <Ionicons name="create-outline" size={18} color="#374151" />
-              <Text className="ml-2 font-medium text-gray-700">
+              <View className="flex items-center justify-center mr-3">
+                <Ionicons name="create-outline" size={18} color="#3b82f6" />
+              </View>
+              <Text className="text-base font-semibold text-gray-800">
                 Edit Profile
               </Text>
             </Pressable>
 
-            {/* Sign Out Button */}
             <Pressable
-              className="flex-row items-center w-full px-4 py-3 mb-2 rounded-lg bg-red-50"
+              className="flex-row items-center justify-start w-full px-6 py-4 mb-6 border border-red-200 bg-red-50 rounded-xl"
               onPress={() => {
                 logout();
                 setModalVisible(false);
               }}
+              style={({pressed}) => ({
+                backgroundColor: pressed ? "#fef2f2" : "#fef2f2",
+                transform: [{scale: pressed ? 0.98 : 1}],
+              })}
             >
               {isLoading ? (
-                <View className="items-center w-full">
-                  <ActivityIndicator size="small" color="#b91c1c" />
+                <View className="flex-row items-center justify-center w-full">
+                  <ActivityIndicator size="small" color="#dc2626" />
+                  <Text className="ml-2 text-base font-semibold text-red-700">
+                    Signing out...
+                  </Text>
                 </View>
               ) : (
                 <>
-                  <Ionicons name="log-out-outline" size={18} color="#b91c1c" />
-                  <Text className="ml-2 font-medium text-red-700">
+                  <View className="flex items-center justify-center mr-3">
+                    <Ionicons
+                      name="log-out-outline"
+                      size={18}
+                      color="#dc2626"
+                    />
+                  </View>
+                  <Text className="text-base font-semibold text-red-700">
                     Sign Out
                   </Text>
                 </>
               )}
             </Pressable>
 
-            {/* Close Button */}
-            <Pressable onPress={() => setModalVisible(false)} className="mt-10">
-              <Text className="text-gray-700">Close</Text>
+            <Pressable
+              onPress={() => setModalVisible(false)}
+              className="px-6 py-3 rounded-lg"
+              style={({pressed}) => ({
+                backgroundColor: pressed ? "#f3f4f6" : "transparent",
+              })}
+            >
+              {({pressed}) => (
+                <Text
+                  className={`text-base font-bold text-gray-500 ${pressed ? "underline" : ""}`}
+                >
+                  Close
+                </Text>
+              )}
             </Pressable>
           </View>
         </View>

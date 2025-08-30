@@ -45,7 +45,9 @@ export default function TabLayout() {
             left: 0,
             bottom: 0,
             right: 0,
+            paddingVertical: 10,
           },
+
           tabBarActiveTintColor: "#0ecc8f", // emerald-500
           tabBarInactiveTintColor: "#6b7280", // gray-500
         })}

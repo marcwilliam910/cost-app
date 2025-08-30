@@ -1,4 +1,4 @@
-import {Query} from "appwrite";
+import {Query} from "react-native-appwrite";
 import {account, appwriteConfig, databases, ID} from "../appwrite";
 
 // User data interface

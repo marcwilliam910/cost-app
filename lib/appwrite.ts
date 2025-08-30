@@ -1,11 +1,12 @@
-import {Account, Client, Databases, ID} from "appwrite";
+import {Account, Client, Databases, ID} from "react-native-appwrite";
 
 // Initialize the Appwrite client
 const client = new Client();
 
 client
   .setEndpoint(process.env.EXPO_PUBLIC_APPWRITE_ENDPOINT as string) // Replace with your Appwrite endpoint
-  .setProject(process.env.EXPO_PUBLIC_APPWRITE_PROJECT_ID as string); // Replace with your project ID
+  .setProject(process.env.EXPO_PUBLIC_APPWRITE_PROJECT_ID as string)
+  .setPlatform("com.marc.grow"); // Replace with your project ID
 
 // Initialize services
 export const account = new Account(client);
@@ -20,4 +21,6 @@ export const appwriteConfig = {
   projectId: process.env.EXPO_PUBLIC_APPWRITE_PROJECT_ID as string,
   databaseId: process.env.EXPO_PUBLIC_APPWRITE_DATABASE_ID as string,
   usersCollectionId: "users",
+  ingredientsCollectionId: "ingredients",
+  recipesCollectionId: "recipes",
 };

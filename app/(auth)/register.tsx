@@ -127,7 +127,7 @@ export default function RegisterScreen() {
   return (
     <SafeAreaView className="flex-1 bg-white">
       <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
         style={{flex: 1}}
         keyboardVerticalOffset={Platform.OS === "ios" ? 64 : 0} // Adjust offset as needed
       >

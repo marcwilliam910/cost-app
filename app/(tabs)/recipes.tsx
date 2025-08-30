@@ -2,14 +2,16 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import BottomSheet, {
   BottomSheetBackdrop,
   BottomSheetScrollView,
+  BottomSheetTextInput,
 } from "@gorhom/bottom-sheet";
+import {useFocusEffect} from "expo-router";
 import {useCallback, useMemo, useRef, useState} from "react";
 import {
+  Keyboard,
   Platform,
   Pressable,
   ScrollView,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -41,7 +43,7 @@ export default function Recipes() {
 
   // Bottom Sheet refs and state
   const addRecipeSheetRef = useRef<BottomSheet>(null);
-  const snapPoints = useMemo(() => ["80%"], []);
+  const snapPoints = useMemo(() => ["90%"], []);
 
   // Bottom Sheet handlers
   const handleOpenSheet = useCallback(() => {
@@ -50,6 +52,7 @@ export default function Recipes() {
 
   const handleCloseSheet = useCallback(() => {
     addRecipeSheetRef.current?.close();
+    Keyboard.dismiss();
     cleanInputFields();
   }, []);
 
@@ -79,6 +82,24 @@ export default function Recipes() {
     setNewRecipe((prev) => ({...prev, [field]: value}));
   };
 
+  useFocusEffect(
+    useCallback(() => {
+      cleanInputFields();
+      addRecipeSheetRef.current?.close();
+    }, [])
+  );
+
+  const renderBackdrop = useCallback(
+    (props: any) => (
+      <BottomSheetBackdrop
+        {...props}
+        disappearsOnIndex={-1}
+        appearsOnIndex={0}
+        opacity={0.5}
+      />
+    ),
+    []
+  );
   return (
     <View style={{flex: 1}}>
       {/* Backdrop overlay when sheet is open */}
@@ -143,21 +164,17 @@ export default function Recipes() {
         ref={addRecipeSheetRef}
         index={-1}
         // Add these props for better keyboard handling:
-        keyboardBehavior="interactive"
+        keyboardBehavior="extend"
         keyboardBlurBehavior="restore"
+        android_keyboardInputMode="adjustPan"
+        enableDynamicSizing={false}
         snapPoints={snapPoints}
-        onClose={cleanInputFields}
-        backgroundStyle={{backgroundColor: "white"}}
+        onClose={() => {
+          Keyboard.dismiss();
+          cleanInputFields();
+        }}
         handleIndicatorStyle={{backgroundColor: "#d1d5db"}}
-        backdropComponent={({animatedIndex, style}) => (
-          <BottomSheetBackdrop
-            animatedIndex={animatedIndex}
-            style={style}
-            disappearsOnIndex={-1}
-            appearsOnIndex={0}
-            animatedPosition={animatedIndex}
-          />
-        )}
+        backdropComponent={renderBackdrop}
       >
         <BottomSheetScrollView
           className="flex-1 px-6 py-4 mb-20"
@@ -165,28 +182,26 @@ export default function Recipes() {
             paddingBottom: Platform.OS === "ios" ? 100 : 50,
           }}
           keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
         >
           {/* Sheet Header */}
           <View className="flex-row items-center justify-between px-4 pb-4">
             <Text className="text-xl font-semibold text-gray-900">
               Add New Recipe
             </Text>
-            <TouchableOpacity
-              onPress={handleCloseSheet}
-              className="p-2 -mr-2"
-              activeOpacity={0.7}
-            >
+            <Pressable onPress={handleCloseSheet} className="p-2 -mr-2">
               <Ionicons name="close" size={24} color="#6b7280" />
-            </TouchableOpacity>
+            </Pressable>
           </View>
 
           <View className="gap-5">
             {/* Recipe Name */}
+
             <View className="gap-2">
               <Text className="text-sm font-medium text-gray-700">
                 Recipe Name
               </Text>
-              <TextInput
+              <BottomSheetTextInput
                 value={newRecipe.name}
                 onChangeText={(text) => onFormChange("name", text)}
                 placeholder="Enter recipe name"
@@ -200,7 +215,7 @@ export default function Recipes() {
               <Text className="text-sm font-medium text-gray-700">
                 Number of Servings
               </Text>
-              <TextInput
+              <BottomSheetTextInput
                 value={newRecipe.servings}
                 onChangeText={(text) => onFormChange("servings", text)}
                 placeholder="e.g. 8"
@@ -266,7 +281,7 @@ export default function Recipes() {
                   {isCustomProfit && (
                     <>
                       <Text className="font-bold text-gray-700">=</Text>
-                      <TextInput
+                      <BottomSheetTextInput
                         value={customProfit}
                         onChangeText={(text) => {
                           onFormChange("targetProfit", text);

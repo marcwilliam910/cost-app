@@ -78,19 +78,18 @@ export default function LoginScreen() {
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-white">
+    <SafeAreaView style={{flex: 1, backgroundColor: "#fff"}}>
       <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-        className="flex-1"
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+        style={{flex: 1}}
         keyboardVerticalOffset={Platform.OS === "ios" ? 64 : 0} // Adjust offset as needed
       >
         <ScrollView
           className="flex-1"
           contentContainerStyle={{
-            flexGrow: 1,
             justifyContent: "center",
-            minHeight: "100%",
             paddingBlock: 24,
+            flexGrow: 1,
           }}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
