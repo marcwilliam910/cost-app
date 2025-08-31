@@ -1,7 +1,5 @@
 import InventoryCard from "@/components/InventoryCard";
-import {useAuth} from "@/context/AuthContext";
-import {createDocument, getTableData} from "@/lib/services/databaseService";
-import {subscribeUserIngredients} from "@/lib/services/subscriptionServices";
+import {useIngredients} from "@/context/IngredientsContext";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import BottomSheet, {
   BottomSheetBackdrop,
@@ -31,7 +29,7 @@ export type AppwriteIngredient = {
   name: string;
   stock: number;
   unit: string;
-  userId: string;
+  // userId: string;
   quantity: number;
   cost: number;
   expires: Date;
@@ -45,18 +43,6 @@ type Ingredient = {
   cost: string;
   expires: Date;
 };
-
-interface IngredientSubscriptionDoc {
-  id: string;
-  name: string;
-  stock: number;
-  unit: string;
-  quantity: number;
-  cost: number;
-  expires: Date;
-}
-
-type IngredientEventType = "create" | "update" | "delete";
 
 // utils/validateIngredient.ts
 export type IngredientInput = {
@@ -110,7 +96,6 @@ export function validateIngredient(
 export default function Inventory() {
   const snapPoints = useMemo(() => ["90%"], []);
   const addInventorySheetRef = useRef<BottomSheet>(null);
-  const [ingredients, setIngredients] = useState<AppwriteIngredient[]>([]);
   const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
   const [ingredient, setIngredient] = useState<Ingredient>({
     name: "",
@@ -121,53 +106,12 @@ export default function Inventory() {
     expires: new Date(),
   });
   const [errors, setErrors] = useState<IngredientErrors>({});
-  const [loading, setLoading] = useState(true);
-  const {user} = useAuth();
   const insets = useSafeAreaInsets();
   const {height, width} = useWindowDimensions();
+  const {addIngredient, ingredients, loading} = useIngredients();
 
   // usable height minus header/tabs (safe areas)
   const usableHeight = height - insets.top - insets.bottom;
-
-  useEffect(() => {
-    let unsubscribe: (() => void) | null = null;
-
-    async function setupIngredientsSubscription() {
-      try {
-        setLoading(true);
-        // Initial fetch
-        const ingredients = await getTableData(
-          "ingredients",
-          user?.$id as string
-        );
-        setIngredients(ingredients);
-
-        // Subscribe
-        unsubscribe = subscribeUserIngredients(user!.$id, (doc, event) => {
-          setIngredients((prev) => {
-            if (event === "create") return [...prev, doc];
-            if (event === "update")
-              return prev.map((ing) => (ing.$id === doc.$id ? doc : ing));
-            if (event === "delete")
-              return prev.filter((ing) => ing.$id !== doc.$id);
-            return prev;
-          });
-        });
-      } catch (error) {
-        console.error("Error setting up ingredients subscription:", error);
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    if (user?.$id) {
-      setupIngredientsSubscription();
-    }
-
-    return () => {
-      if (unsubscribe) unsubscribe();
-    };
-  }, []);
 
   const cleanInputFields = () => {
     setIngredient({
@@ -215,12 +159,11 @@ export default function Inventory() {
         name: ingredient.name.trim(),
         stock: Number(ingredient.stock),
         unit: ingredient.unit.trim(),
-        userId: user?.$id as string,
         quantity: Number(ingredient.quantity),
         cost: Number(ingredient.cost),
         expires: ingredient.expires ? new Date(ingredient.expires) : new Date(),
       };
-      const res = await createDocument("ingredients", payload);
+      const res = await addIngredient(payload);
 
       // if (res?.$id) Alert.alert("Ingredient added successfully");
     } catch (error) {
@@ -265,7 +208,7 @@ export default function Inventory() {
           height: usableHeight - 100,
         }}
       >
-        <ActivityIndicator size="large" color="blue" />
+        <ActivityIndicator size="large" color="#3B82F6" />
       </View>
     );
   }

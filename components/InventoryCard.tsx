@@ -1,18 +1,20 @@
 import {AppwriteIngredient} from "@/app/(tabs)/inventory";
 import {Ionicons} from "@expo/vector-icons";
-import {differenceInDays, format, isAfter} from "date-fns";
+import {differenceInDays, format, startOfDay} from "date-fns";
 import {Pressable, Text, View} from "react-native";
 
 const InventoryCard = ({ingredient}: {ingredient: AppwriteIngredient}) => {
-  const today = new Date();
+  const today = startOfDay(new Date()); // Start of today
+
   const daysUntilExpiry = ingredient.expires
-    ? differenceInDays(ingredient.expires, today)
+    ? differenceInDays(startOfDay(new Date(ingredient.expires)), today)
     : null;
+
   const isExpiringSoon =
-    daysUntilExpiry !== null && daysUntilExpiry <= 7 && daysUntilExpiry >= 0;
-  const isExpired = ingredient.expires
-    ? isAfter(today, ingredient.expires)
-    : false;
+    daysUntilExpiry !== null && daysUntilExpiry <= 7 && daysUntilExpiry > 0;
+
+  const isExpired = daysUntilExpiry !== null && daysUntilExpiry < 0;
+  const isExpiringToday = daysUntilExpiry === 0;
 
   const isLowStock = ingredient.stock < 5;
   const isOutOfStock = ingredient.stock === 0;
@@ -90,11 +92,15 @@ const InventoryCard = ({ingredient}: {ingredient: AppwriteIngredient}) => {
               ? format(ingredient.expires, "MMM dd, yyyy")
               : "No expiry date"}
           </Text>
-          {daysUntilExpiry !== null && daysUntilExpiry >= 0 && (
+          {daysUntilExpiry !== null && (
             <Text className="mt-1 text-xs text-gray-500">
-              {daysUntilExpiry === 0
+              {isExpiringToday
                 ? "Expires today"
-                : `${daysUntilExpiry} days left`}
+                : daysUntilExpiry === 1
+                  ? "Expires tomorrow"
+                  : daysUntilExpiry > 0
+                    ? `${daysUntilExpiry} days left`
+                    : `Expired ${Math.abs(daysUntilExpiry)} day${Math.abs(daysUntilExpiry) !== 1 ? "s" : ""} ago`}
             </Text>
           )}
         </View>
@@ -103,9 +109,11 @@ const InventoryCard = ({ingredient}: {ingredient: AppwriteIngredient}) => {
           className={`py-2 px-4 rounded-full ${
             isExpired
               ? "bg-red-100"
-              : isExpiringSoon
+              : isExpiringToday
                 ? "bg-orange-100"
-                : "bg-green-100"
+                : isExpiringSoon
+                  ? "bg-yellow-100"
+                  : "bg-green-100"
           }`}
         >
           <View className="flex-row items-center gap-1">
@@ -113,29 +121,41 @@ const InventoryCard = ({ingredient}: {ingredient: AppwriteIngredient}) => {
               name={
                 isExpired
                   ? "close-circle"
-                  : isExpiringSoon
-                    ? "time"
-                    : "checkmark-circle"
+                  : isExpiringToday
+                    ? "alert-circle"
+                    : isExpiringSoon
+                      ? "time"
+                      : "thumbs-up-outline"
               }
               size={16}
               color={
-                isExpired ? "#dc2626" : isExpiringSoon ? "#ea580c" : "#059669"
+                isExpired
+                  ? "#dc2626"
+                  : isExpiringToday
+                    ? "#ea580c"
+                    : isExpiringSoon
+                      ? "#f59e0b"
+                      : "#059669"
               }
             />
             <Text
               className={`font-semibold text-sm ${
                 isExpired
                   ? "text-red-700"
-                  : isExpiringSoon
+                  : isExpiringToday
                     ? "text-orange-700"
-                    : "text-green-700"
+                    : isExpiringSoon
+                      ? "text-yellow-700"
+                      : "text-green-700"
               }`}
             >
               {isExpired
                 ? "Expired"
-                : isExpiringSoon
-                  ? "Expires Soon"
-                  : "Fresh"}
+                : isExpiringToday
+                  ? "Expires Today"
+                  : isExpiringSoon
+                    ? "Expires Soon"
+                    : "Fresh"}
             </Text>
           </View>
         </View>

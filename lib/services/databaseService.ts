@@ -25,7 +25,7 @@ export async function getTableData(
   );
 
   return res.documents.map((doc) => ({
-    id: doc.$id,
+    $id: doc.$id,
     name: doc.name,
     stock: Number(doc.stock),
     unit: doc.unit,
@@ -34,4 +34,47 @@ export async function getTableData(
     cost: Number(doc.cost),
     expires: new Date(doc.expires), // convert to Date
   }));
+}
+
+export async function getRowCount(collectionId: string, userId: string) {
+  const res = await databases.listDocuments(
+    appwriteConfig.databaseId,
+    collectionId,
+    [Query.equal("userId", userId), Query.limit(1)]
+  );
+
+  return res.total;
+}
+
+export async function getExpiringIngredients(
+  collectionId: string,
+  userId: string
+) {
+  const now = new Date();
+  const fiveDaysLater = new Date(now);
+  fiveDaysLater.setDate(now.getDate() + 7);
+
+  const expiring = await databases.listDocuments(
+    appwriteConfig.databaseId,
+    collectionId,
+    [
+      Query.equal("userId", userId),
+      Query.lessThanEqual("expires", fiveDaysLater.toISOString()),
+    ]
+  );
+
+  const expiringIngredients: AppwriteIngredient[] = expiring.documents.map(
+    (doc) => ({
+      $id: doc.$id,
+      name: doc.name,
+      stock: Number(doc.stock),
+      unit: doc.unit,
+      userId: doc.userId,
+      quantity: Number(doc.quantity),
+      cost: Number(doc.cost),
+      expires: new Date(doc.expires),
+    })
+  );
+
+  return expiringIngredients;
 }
