@@ -21,6 +21,7 @@ function mapDocToRecipe(doc: RecipeDoc): AppwriteRecipe {
     targetProfit: Number(doc.targetProfit),
     ingredients: JSON.parse(doc.ingredients) as {[key: string]: number},
     userId: doc.userId,
+    createdAt: new Date(doc.$createdAt),
   };
 }
 
