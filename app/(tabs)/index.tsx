@@ -1,20 +1,23 @@
+import RecipeCard from "@/components/RecipeCard";
 import {useAuth} from "@/context/AuthContext";
 import {useIngredients} from "@/context/IngredientsContext";
+import {useRecipes} from "@/context/RecipesContext";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import {LinearGradient} from "expo-linear-gradient";
-import {useState} from "react";
-import {FlatList, ScrollView, Text, View} from "react-native";
+import {router} from "expo-router";
+import {FlatList, Pressable, ScrollView, Text, View} from "react-native";
 import {useSafeAreaInsets} from "react-native-safe-area-context";
 import {AppwriteIngredient} from "./inventory";
 
 export default function Dashboard() {
   const {user} = useAuth();
-  const [recipeCount, setRecipeCount] = useState(0);
   const insets = useSafeAreaInsets();
 
+  const {recipes} = useRecipes();
   const {ingredients} = useIngredients();
 
-  const ingredientCount = ingredients.length;
+  const ingredientCount = ingredients.length || 0;
+  const recipeCount = recipes.length || 0;
 
   const expiringIngredients = ingredients.filter((ing) => {
     const today = new Date();
@@ -24,6 +27,14 @@ export default function Dashboard() {
     );
     return diffDays <= 7; // expiring in 7 days
   });
+
+  // last 3 recipes by createdAt
+  const recentRecipes = [...recipes]
+    .sort(
+      (a, b) =>
+        new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    )
+    .slice(0, 3);
 
   return (
     <ScrollView
@@ -60,7 +71,10 @@ export default function Dashboard() {
 
         {/* Quick Stats */}
         <View className="flex-row gap-4">
-          <View className="flex-row items-center justify-between flex-1 p-4 bg-white rounded-2xl">
+          <Pressable
+            className="flex-row items-center justify-between flex-1 p-4 bg-white rounded-2xl active:border active:border-emerald-300 "
+            onPress={() => router.push("/recipes")}
+          >
             <View>
               <Text className="mb-1 text-sm text-gray-600">Total Recipes</Text>
               <Text className="text-2xl font-bold text-gray-900">
@@ -68,8 +82,11 @@ export default function Dashboard() {
               </Text>
             </View>
             <Ionicons name="calculator-outline" size={30} color="#0ecc8f" />
-          </View>
-          <View className="flex-row items-center justify-between flex-1 p-4 bg-white rounded-2xl">
+          </Pressable>
+          <Pressable
+            className="flex-row items-center justify-between flex-1 p-4 bg-white rounded-2xl active:border active:border-emerald-300"
+            onPress={() => router.push("/inventory")}
+          >
             <View>
               <Text className="mb-1 text-sm text-gray-600">Ingredients</Text>
               <Text className="text-2xl font-bold text-gray-900">
@@ -77,7 +94,7 @@ export default function Dashboard() {
               </Text>
             </View>
             <Ionicons name="cube-outline" size={30} color="#0564fc" />
-          </View>
+          </Pressable>
         </View>
 
         {/* Recent Alerts */}
@@ -122,7 +139,34 @@ export default function Dashboard() {
             </View>
           )}
         </View>
-        <RecipeCard />
+        <View className="p-4 bg-white rounded-xl">
+          {recentRecipes.length === 0 ? (
+            <View className="items-center justify-center px-8 py-6 rounded-lg bg-gray-50">
+              <View className="items-center justify-center w-24 h-24 mb-6 bg-gray-100 rounded-full">
+                <Ionicons name="restaurant-outline" size={48} color="#9CA3AF" />
+              </View>
+              <Text className="mb-2 text-xl font-semibold text-center text-gray-800">
+                No Recipes Yet
+              </Text>
+              <Text className="mb-2 text-base leading-6 text-center text-gray-500">
+                Add your first recipe to get started
+              </Text>
+            </View>
+          ) : (
+            <View>
+              <Text className="mb-4 text-lg font-semibold text-gray-800">
+                Recent Recipes
+              </Text>
+              {recentRecipes.map((recipe) => (
+                <RecipeCard
+                  key={recipe.$id}
+                  recipe={recipe}
+                  className="bg-gray-100"
+                />
+              ))}
+            </View>
+          )}
+        </View>
       </View>
     </ScrollView>
   );
@@ -150,7 +194,7 @@ const ExpiringCard = ({ingredient}: {ingredient: AppwriteIngredient}) => {
   const totalAmount =
     ingredient.unit === "piece"
       ? `${ingredient.stock} ${ingredient.unit}`
-      : `${ingredient.quantity * ingredient.stock}${ingredient.unit} (${ingredient.stock} packs)`;
+      : `${ingredient.quantity * ingredient.stock}${ingredient.unit} (${ingredient.stock} pack${ingredient.stock > 1 ? "s" : ""})`;
 
   const getCardStyles = () => {
     if (daysUntilExpiry < 0) {
@@ -216,71 +260,6 @@ const ExpiringCard = ({ingredient}: {ingredient: AppwriteIngredient}) => {
                 : `Expires in ${daysUntilExpiry} days`}
         </Text>
       </View>
-    </View>
-  );
-};
-
-const RecipeCard = () => {
-  const dummyData = [
-    {
-      id: 1,
-      name: "Chocolate Cake",
-      servings: 8,
-      cost: "₱128.50",
-      price: "₱22.49",
-      totalAmount: "₱179.92", // 8 servings × ₱22.49
-      pricePerServing: "₱22.49",
-    },
-    {
-      id: 2,
-      name: "Beef Stir Fry",
-      servings: 4,
-      cost: "₱245.00",
-      price: "₱61.25",
-      totalAmount: "₱245.00", // 4 servings × ₱61.25
-      pricePerServing: "₱61.25",
-    },
-    {
-      id: 3,
-      name: "Chicken Adobo",
-      servings: 6,
-      cost: "₱180.75",
-      price: "₱30.13",
-      totalAmount: "₱180.78", // 6 servings × ₱30.13
-      pricePerServing: "₱30.13",
-    },
-  ];
-
-  return (
-    <View className="p-4 bg-white rounded-xl">
-      <Text className="mb-4 text-lg font-semibold text-gray-800">
-        Recent Recipes
-      </Text>
-
-      {dummyData.map((recipe) => (
-        <View key={recipe.id} className="p-4 mb-3 bg-gray-100 rounded-lg">
-          <View className="flex-row items-start justify-between mb-2">
-            <View className="flex-1">
-              <Text className="mb-1 text-base font-semibold text-gray-800">
-                {recipe.name}
-              </Text>
-              <Text className="text-sm text-gray-500">
-                {recipe.servings} servings
-              </Text>
-            </View>
-            <Text className="text-base font-semibold text-teal-600">
-              ₱{recipe.pricePerServing.slice(1)}/serving
-            </Text>
-          </View>
-
-          <View className="flex-row items-center justify-between pt-2 border-t border-gray-100">
-            <Text className="text-sm text-gray-500">Cost: {recipe.cost}</Text>
-            <Text className="text-sm font-medium text-gray-700">
-              Total: {recipe.totalAmount}
-            </Text>
-          </View>
-        </View>
-      ))}
     </View>
   );
 };

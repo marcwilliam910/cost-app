@@ -16,14 +16,14 @@ interface AuthContextType {
   setUser: (user: User | null) => void;
   isLoading: boolean;
   setIsLoading: (loading: boolean) => void;
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string) => Promise<{success: boolean}>;
   logout: () => Promise<void>;
   register: (
     email: string,
     password: string,
     name: string,
     businessName: string
-  ) => Promise<void>;
+  ) => Promise<{success: boolean}>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -52,7 +52,7 @@ export const AuthProvider = ({children}: {children: React.ReactNode}) => {
         });
       }
     } catch (error) {
-      console.log("No authenticated user");
+      console.error("No authenticated user");
     } finally {
       setIsLoading(false);
     }
@@ -72,8 +72,12 @@ export const AuthProvider = ({children}: {children: React.ReactNode}) => {
           $createdAt: result.userData.$createdAt,
           $updatedAt: result.userData.$updatedAt,
         });
+
+        return {success: true};
       }
     }
+
+    return {success: false};
   };
 
   const logout = async () => {
@@ -93,21 +97,23 @@ export const AuthProvider = ({children}: {children: React.ReactNode}) => {
     name: string,
     businessName: string
   ) => {
-    const result = await createUser(email, password, name, businessName);
+    const userData = await createUser(email, password, name, businessName);
     // Sign in the user
     const newSession = await signIn(email, password);
 
-    if (newSession)
-      if (result && result.userData)
-        setUser({
-          $id: result.userData.$id,
-          name,
-          email,
-          businessName,
-          accountId: result.userData.accountId,
-          $createdAt: result.userData.$createdAt,
-          $updatedAt: result.userData.$updatedAt,
-        });
+    if (newSession && userData) {
+      setUser({
+        $id: userData.$id,
+        name,
+        email,
+        businessName,
+        accountId: userData.accountId,
+        $createdAt: userData.$createdAt,
+        $updatedAt: userData.$updatedAt,
+      });
+      return {success: true};
+    }
+    return {success: false};
   };
 
   return (

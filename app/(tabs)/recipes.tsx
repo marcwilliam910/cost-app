@@ -1,49 +1,136 @@
+import IngredientSelectionCard from "@/components/IngredientSelectionCard";
+import RecipeCard from "@/components/RecipeCard";
+import {useIngredients} from "@/context/IngredientsContext";
+import {useRecipes} from "@/context/RecipesContext";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import BottomSheet, {
   BottomSheetBackdrop,
+  BottomSheetFlatList,
   BottomSheetScrollView,
   BottomSheetTextInput,
 } from "@gorhom/bottom-sheet";
 import {useFocusEffect} from "expo-router";
 import {useCallback, useMemo, useRef, useState} from "react";
 import {
+  ActivityIndicator,
+  FlatList,
   Keyboard,
   Platform,
   Pressable,
-  ScrollView,
   Text,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from "react-native";
+import {showMessage} from "react-native-flash-message";
+import {useSafeAreaInsets} from "react-native-safe-area-context";
+import {useBottomSheetBackHandler} from "../hooks/useBottomSheetBackHandler";
+
+// types
+type RecipeInput = {
+  name: string;
+  servings: number;
+  targetProfit: number;
+  ingredients: Record<string, number>;
+};
+
+export type AppwriteRecipe = {
+  $id: string;
+  name: string;
+  servings: number;
+  targetProfit: number;
+  ingredients: {
+    [key: string]: number;
+  };
+  createdAt: Date;
+};
+
+type RecipeErrors = {
+  name?: string;
+  servings?: string;
+  targetProfit?: string;
+  ingredients?: string;
+};
+
+export function validateRecipe(
+  input: RecipeInput,
+  setErrors: (errors: RecipeErrors) => void
+): boolean {
+  const errors: RecipeErrors = {};
+  let isValid = true;
+
+  if (!input.name?.trim()) {
+    errors.name = "Recipe name is required";
+    isValid = false;
+  }
+
+  if (isNaN(input.servings) || input.servings < 1) {
+    errors.servings = "Servings must be greater than 0";
+    isValid = false;
+  }
+
+  if (isNaN(input.targetProfit) || input.targetProfit < 1) {
+    errors.targetProfit = "Target profit must be greater than 0";
+    isValid = false;
+  }
+
+  if (
+    !input.ingredients ||
+    Object.keys(input.ingredients).length === 0 ||
+    Object.values(input.ingredients).some((val) => isNaN(val) || val < 0)
+  ) {
+    errors.ingredients =
+      "At least one ingredient with valid quantity is required";
+    isValid = false;
+  }
+
+  setErrors(errors);
+  return isValid;
+}
 
 export default function Recipes() {
-  const [recipes, setRecipes] = useState([
-    {id: 1, name: "Chocolate Cake", servings: 8, cost: 250, price: 350},
-    // {id: 2, name: "Chocolate Cake", servings: 8, cost: 250, price: 350},
-    // {id: 3, name: "Chocolate Cake", servings: 8, cost: 250, price: 350},
-    // {id: 4, name: "Chocolate Cake", servings: 8, cost: 250, price: 350},
-    // {id: 5, name: "Chocolate Cake", servings: 8, cost: 250, price: 350},
-    // {id: 6, name: "Chocolate Cake", servings: 8, cost: 250, price: 350},
-    // {id: 7, name: "Chocolate Cake", servings: 8, cost: 250, price: 350},
-    // {id: 8, name: "Chocolate Cake", servings: 8, cost: 250, price: 350},
-    // {id: 9, name: "Chocolate Cake", servings: 8, cost: 250, price: 350},
-    // {id: 11, name: "Chocolate Cake", servings: 8, cost: 250, price: 350},
-    // {id: 12, name: "Chocolate Cake", servings: 8, cost: 250, price: 350},
-    // {id: 13, name: "Chocolate Cake", servings: 8, cost: 250, price: 350},
-    // {id: 14, name: "Chocolate Cake", servings: 8, cost: 250, price: 350},
-  ]);
+  const {recipes, loading, addRecipe} = useRecipes();
+  const {ingredients} = useIngredients();
   const [isCustomProfit, setIsCustomProfit] = useState(false);
   const [customProfit, setCustomProfit] = useState("");
-
+  const insets = useSafeAreaInsets();
   const [newRecipe, setNewRecipe] = useState({
     name: "",
     servings: "",
     targetProfit: "",
   });
-
+  const [errors, setErrors] = useState<RecipeErrors>({});
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedIngredients, setSelectedIngredients] = useState<{
+    [id: string]: string;
+  }>({});
+  const {height} = useWindowDimensions();
+  const usableHeight = height - insets.top - insets.bottom;
   // Bottom Sheet refs and state
   const addRecipeSheetRef = useRef<BottomSheet>(null);
   const snapPoints = useMemo(() => ["90%"], []);
+  const setSheetIndex = useBottomSheetBackHandler(addRecipeSheetRef);
+
+  // toggle selection
+  const toggleIngredient = (id: string) => {
+    setSelectedIngredients((prev) => {
+      const copy = {...prev};
+      if (copy[id] !== undefined) {
+        delete copy[id]; // deselect
+      } else {
+        copy[id] = ""; // select with empty quantity
+      }
+      return copy;
+    });
+  };
+
+  // update quantity
+  const updateQuantity = (id: string, value: string) => {
+    setSelectedIngredients((prev) => ({
+      ...prev,
+      [id]: value,
+    }));
+  };
 
   // Bottom Sheet handlers
   const handleOpenSheet = useCallback(() => {
@@ -60,20 +147,52 @@ export default function Recipes() {
     setNewRecipe({name: "", servings: "", targetProfit: ""});
     setIsCustomProfit(false);
     setCustomProfit("");
+    setSelectedIngredients({});
+    setSearchQuery("");
   };
 
-  const handleAddRecipe = () => {
-    if (newRecipe.name && newRecipe.servings) {
-      setRecipes([
-        ...recipes,
-        {
-          id: Date.now(),
-          name: newRecipe.name,
-          servings: parseInt(newRecipe.servings),
-          cost: Math.random() * 200 + 100, // Mock cost
-          price: Math.random() * 300 + 200, // Mock price
-        },
-      ]);
+  const handleAddRecipe = async () => {
+    const numericIngredients = Object.fromEntries(
+      Object.entries(selectedIngredients).map(([key, value]) => [
+        key,
+        Number(value),
+      ])
+    );
+
+    const input: RecipeInput = {
+      name: newRecipe.name.trim(),
+      servings: Number(newRecipe.servings),
+      targetProfit: isCustomProfit
+        ? Number(customProfit)
+        : Number(newRecipe.targetProfit),
+      ingredients: numericIngredients,
+    };
+
+    if (!validateRecipe(input, setErrors)) return;
+
+    try {
+      const payload = {
+        ...input,
+        ingredients: JSON.stringify(numericIngredients),
+      };
+
+      const res = await addRecipe(payload);
+
+      if (res.$id) {
+        showMessage({
+          message: "Recipe added",
+          description: `${input.name} has been added to your recipes.`,
+          type: "success",
+        });
+      }
+    } catch (err) {
+      console.error(err);
+      showMessage({
+        message: "Failed to add recipe",
+        description: "Please try again.",
+        type: "danger",
+      });
+    } finally {
       handleCloseSheet();
     }
   };
@@ -100,66 +219,93 @@ export default function Recipes() {
     ),
     []
   );
+
+  if (loading) {
+    return (
+      <View className="items-center justify-center">
+        <ActivityIndicator size="large" color={"#3B82F6"} />
+      </View>
+    );
+  }
+
   return (
     <View style={{flex: 1}}>
       {/* Backdrop overlay when sheet is open */}
 
-      <View style={{flex: 1}}>
-        {/* Header with Add Button */}
-        <View className="flex-row items-center justify-between p-4">
-          <Text className="text-xl font-bold text-gray-900">My Recipes</Text>
-          <TouchableOpacity
+      {recipes.length === 0 ? (
+        <View
+          className="items-center justify-center px-8"
+          style={{height: usableHeight - 100}}
+        >
+          {/* Icon Container */}
+          <View className="items-center justify-center w-24 h-24 mb-6 bg-gray-100 rounded-full">
+            <Ionicons name="restaurant-outline" size={48} color="#9CA3AF" />
+          </View>
+          {/* Main Message */}
+          <Text className="mb-2 text-xl font-semibold text-center text-gray-800">
+            No Recipes Yet
+          </Text>
+          {/* Subtitle */}
+          <Text className="mb-8 text-base leading-6 text-center text-gray-500">
+            Add your first recipe to get started
+          </Text>
+          {/* Add Button */}
+          <Pressable
             onPress={handleOpenSheet}
-            className="p-3 rounded-full bg-emerald-500"
-            activeOpacity={0.8}
+            className="flex-row items-center px-6 py-3 bg-blue-200 rounded-lg"
           >
-            <Ionicons name="restaurant" size={20} color="white" />
-          </TouchableOpacity>
-        </View>
-
-        {/* Recipe List */}
-        <ScrollView className="flex-1 px-4">
-          {recipes.map((recipe) => (
-            <View key={recipe.id} className="p-4 mb-3 bg-white rounded-xl">
-              <View className="flex-row items-start justify-between mb-3">
-                <View className="flex-1">
-                  <Text className="text-lg font-semibold text-gray-900">
-                    {recipe.name}
-                  </Text>
-                  <Text className="text-sm text-gray-600">
-                    {recipe.servings} servings
-                  </Text>
-                </View>
-                <View className="flex-row">
-                  <TouchableOpacity className="p-2" activeOpacity={0.7}>
-                    <Ionicons name="create-outline" size={16} color="#6b7280" />
-                  </TouchableOpacity>
-                  <TouchableOpacity className="p-2" activeOpacity={0.7}>
-                    <Ionicons name="trash-outline" size={16} color="#ef4444" />
-                  </TouchableOpacity>
-                </View>
+            <Ionicons name="add-circle-outline" size={20} color="blue" />
+            <Text className="ml-2 text-base font-medium text-blue-600">
+              Add Recipe
+            </Text>
+          </Pressable>
+          {/* Enhanced Tips Section */}
+          <View className="w-full p-4 mt-8 border rounded-lg bg-amber-50 border-amber-200">
+            <View className="flex-row items-start gap-3">
+              <View className="items-center justify-center w-8 h-8 rounded-full bg-amber-200">
+                <Ionicons name="bulb-outline" size={16} color="#D97706" />
               </View>
-
-              <View className="flex-row items-center justify-between pt-3 border-t border-gray-100">
-                <View>
-                  <Text className="text-xs text-gray-500">Cost</Text>
-                  <Text className="font-medium text-gray-900">
-                    ₱{recipe.cost.toFixed(2)}
-                  </Text>
-                </View>
-                <View>
-                  <Text className="text-xs text-gray-500">
-                    Price per serving
-                  </Text>
-                  <Text className="text-lg font-bold text-emerald-600">
-                    ₱{recipe.price.toFixed(2)}
-                  </Text>
-                </View>
+              <View className="flex-1">
+                <Text className="mb-1 text-sm font-semibold text-amber-900">
+                  Pro Tip
+                </Text>
+                <Text className="text-sm leading-5 text-amber-800">
+                  Use the search bar to find ingredients by name when making
+                  recipe
+                </Text>
               </View>
             </View>
-          ))}
-        </ScrollView>
-      </View>
+          </View>
+        </View>
+      ) : (
+        <View style={{flex: 1}}>
+          {/* Header with Add Button */}
+          <View className="flex-row items-center justify-between p-4">
+            <Text className="text-xl font-bold text-gray-900">My Recipes</Text>
+            <TouchableOpacity
+              onPress={handleOpenSheet}
+              className="p-3 rounded-full bg-emerald-500"
+              activeOpacity={0.8}
+            >
+              <Ionicons name="restaurant" size={20} color="white" />
+            </TouchableOpacity>
+          </View>
+
+          {/* Recipe List */}
+          <FlatList
+            data={recipes}
+            renderItem={({item}) => (
+              <RecipeCard recipe={item} className="bg-white" />
+            )}
+            keyExtractor={(item) => item.$id.toString()}
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={{
+              padding: 16,
+              paddingBottom: 40 + insets.bottom + 16,
+            }}
+          />
+        </View>
+      )}
       <BottomSheet
         ref={addRecipeSheetRef}
         index={-1}
@@ -167,6 +313,7 @@ export default function Recipes() {
         keyboardBehavior="extend"
         keyboardBlurBehavior="restore"
         android_keyboardInputMode="adjustPan"
+        onChange={setSheetIndex}
         enableDynamicSizing={false}
         snapPoints={snapPoints}
         onClose={() => {
@@ -183,6 +330,7 @@ export default function Recipes() {
           }}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
+          nestedScrollEnabled={true}
         >
           {/* Sheet Header */}
           <View className="flex-row items-center justify-between px-4 pb-4">
@@ -208,6 +356,9 @@ export default function Recipes() {
                 className="p-4 text-gray-900 border border-gray-200 bg-gray-50 rounded-xl"
                 placeholderTextColor="#9ca3af"
               />
+              {errors.name && (
+                <Text className="text-xs text-red-500">{errors.name}</Text>
+              )}
             </View>
 
             {/* Servings */}
@@ -223,6 +374,9 @@ export default function Recipes() {
                 className="p-4 text-gray-900 border border-gray-200 bg-gray-50 rounded-xl"
                 placeholderTextColor="#9ca3af"
               />
+              {errors.servings && (
+                <Text className="text-xs text-red-500">{errors.servings}</Text>
+              )}
             </View>
 
             {/* Profit Margin */}
@@ -296,6 +450,11 @@ export default function Recipes() {
                   )}
                 </View>
               </View>
+              {errors.targetProfit && (
+                <Text className="text-xs text-red-500">
+                  {errors.targetProfit}
+                </Text>
+              )}
             </View>
 
             {/* Ingredients Section */}
@@ -303,33 +462,100 @@ export default function Recipes() {
               <Text className="mb-3 text-sm font-medium text-gray-700">
                 Ingredients
               </Text>
-              <View className="p-4 bg-gray-50 rounded-xl">
-                <Text className="py-4 text-center text-gray-500">
-                  Ingredient selection will go here
+              {ingredients.length === 0 ? (
+                <View className="flex items-center justify-center p-6 bg-gray-50 rounded-xl">
+                  <Ionicons
+                    name="leaf-outline"
+                    size={28}
+                    color="#9CA3AF"
+                    style={{marginBottom: 8}}
+                  />
+                  <Text className="text-center text-gray-500">
+                    No ingredients available. Add some to get started.
+                  </Text>
+                </View>
+              ) : (
+                <View className="rounded-xl">
+                  {/* Search/Filter Bar */}
+                  <View className="p-4 border-b border-gray-200">
+                    <View className="flex-row items-center px-3 border-2 border-gray-200 bg-gray-50 rounded-xl">
+                      <Ionicons
+                        name="search"
+                        size={16}
+                        color="#9CA3AF"
+                        style={{marginRight: 8}}
+                      />
+                      <BottomSheetTextInput
+                        placeholder="Search ingredients..."
+                        placeholderTextColor="#9CA3AF"
+                        className="flex-1 text-gray-900"
+                        value={searchQuery}
+                        onChangeText={setSearchQuery}
+                      />
+                    </View>
+                  </View>
+
+                  <View style={{maxHeight: 300}}>
+                    <BottomSheetFlatList
+                      keyboardShouldPersistTaps="handled"
+                      // nestedScrollEnabled={true}
+                      data={ingredients.filter((ingredient) =>
+                        ingredient.name
+                          .toLowerCase()
+                          .includes(searchQuery.toLowerCase())
+                      )}
+                      keyExtractor={(item) => item.$id}
+                      renderItem={({item: ingredient}) => (
+                        <IngredientSelectionCard
+                          ingredient={ingredient}
+                          selectedIngredients={selectedIngredients}
+                          toggleIngredient={toggleIngredient}
+                          updateQuantity={updateQuantity}
+                        />
+                      )}
+                      contentContainerStyle={{
+                        paddingVertical: 16,
+                      }}
+                    />
+                    <View className="p-4 bg-white border-t border-gray-200 rounded-b-xl">
+                      <Text className="text-sm text-center text-gray-600">
+                        {Object.keys(selectedIngredients).length} ingredients
+                        selected
+                      </Text>
+                    </View>
+                  </View>
+                </View>
+              )}
+              {errors.ingredients && (
+                <Text className="text-xs text-red-500">
+                  {errors.ingredients}
                 </Text>
-              </View>
+              )}
             </View>
 
             {/* Action Buttons */}
             <View className="gap-3">
-              <TouchableOpacity
+              <Pressable
                 onPress={handleAddRecipe}
-                className="flex-1 py-4 bg-emerald-500 rounded-xl"
-                activeOpacity={0.8}
+                className={`flex-1 py-4 bg-emerald-500 rounded-xl active:bg-emerald-600`}
+                disabled={loading}
               >
-                <Text className="font-medium text-center text-white">
-                  Add Recipe
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
+                {loading ? (
+                  <ActivityIndicator color="white" size="small" />
+                ) : (
+                  <Text className="font-medium text-center text-white">
+                    Add Recipe
+                  </Text>
+                )}
+              </Pressable>
+              <Pressable
                 onPress={handleCloseSheet}
-                className="flex-1 py-4 border border-gray-300 rounded-xl"
-                activeOpacity={0.8}
+                className="flex-1 py-4 border border-gray-300 rounded-xl active:bg-gray-100"
               >
                 <Text className="font-medium text-center text-gray-700">
                   Cancel
                 </Text>
-              </TouchableOpacity>
+              </Pressable>
             </View>
           </View>
         </BottomSheetScrollView>

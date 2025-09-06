@@ -5,7 +5,6 @@ import {router} from "expo-router";
 import React, {useState} from "react";
 import {
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -15,6 +14,7 @@ import {
   TextInput,
   View,
 } from "react-native";
+import {showMessage} from "react-native-flash-message";
 
 type FormType = {
   email: string;
@@ -64,13 +64,29 @@ export default function LoginScreen() {
     setSubmitting(true);
 
     try {
-      await login(form.email, form.password);
+      const {success} = await login(form.email, form.password);
+
+      if (success) {
+        showMessage({
+          message: "Login Successful",
+          description: "Welcome back!",
+          type: "success",
+        });
+      }
     } catch (error: any) {
       // Check if the error is an AppwriteException
       if (error.code === 401) {
-        Alert.alert("Login Failed", "Invalid email or password");
+        showMessage({
+          message: "Login Failed",
+          description: "Invalid email or password",
+          type: "danger",
+        });
       } else {
-        Alert.alert("Error", error.message || "An unexpected error occurred");
+        showMessage({
+          message: "Error",
+          description: error.message || "An unexpected error occurred",
+          type: "danger",
+        });
       }
     } finally {
       setSubmitting(false);

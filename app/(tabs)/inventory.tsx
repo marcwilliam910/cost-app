@@ -12,7 +12,6 @@ import {useFocusEffect} from "expo-router";
 import {useCallback, useEffect, useMemo, useRef, useState} from "react";
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   Keyboard,
   Platform,
@@ -22,7 +21,9 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
+import {showMessage} from "react-native-flash-message";
 import {useSafeAreaInsets} from "react-native-safe-area-context";
+import {useBottomSheetBackHandler} from "../hooks/useBottomSheetBackHandler";
 
 export type AppwriteIngredient = {
   $id: string;
@@ -62,8 +63,6 @@ export function validateIngredient(
 ): Boolean {
   const errors: IngredientErrors = {};
   let isValid = true;
-
-  console.log(input);
 
   if (!input.name?.trim()) {
     errors.name = "Name is required";
@@ -107,8 +106,9 @@ export default function Inventory() {
   });
   const [errors, setErrors] = useState<IngredientErrors>({});
   const insets = useSafeAreaInsets();
-  const {height, width} = useWindowDimensions();
+  const {height} = useWindowDimensions();
   const {addIngredient, ingredients, loading} = useIngredients();
+  const setSheetIndex = useBottomSheetBackHandler(addInventorySheetRef);
 
   // usable height minus header/tabs (safe areas)
   const usableHeight = height - insets.top - insets.bottom;
@@ -165,10 +165,20 @@ export default function Inventory() {
       };
       const res = await addIngredient(payload);
 
-      // if (res?.$id) Alert.alert("Ingredient added successfully");
+      if (res?.$id) {
+        showMessage({
+          message: "Ingredient Added",
+          description: `${ingredient.name} has been added to your inventory.`,
+          type: "success",
+        });
+      }
     } catch (error) {
       console.error("Failed to add ingredient:", error);
-      Alert.alert("Failed to add ingredient, please try again.");
+      showMessage({
+        message: "Failed to add ingredient",
+        description: "Please try again.",
+        type: "danger",
+      });
     } finally {
       handleCloseSheet();
     }
@@ -279,7 +289,10 @@ export default function Inventory() {
             data={ingredients}
             renderItem={({item}) => <InventoryCard ingredient={item} />}
             keyExtractor={(item) => item.$id}
-            contentContainerStyle={{padding: 16, paddingBottom: 100}}
+            contentContainerStyle={{
+              padding: 16,
+              paddingBottom: 40 + insets.bottom + 16,
+            }}
           />
         </>
       )}
@@ -287,6 +300,7 @@ export default function Inventory() {
       <BottomSheet
         ref={addInventorySheetRef}
         index={-1}
+        onChange={setSheetIndex}
         // Add these props for better keyboard handling:
         keyboardBehavior="extend"
         keyboardBlurBehavior="restore"
@@ -484,24 +498,27 @@ export default function Inventory() {
             </View>
             {/* Action Buttons */}
             <View className="gap-3">
-              <TouchableOpacity
+              <Pressable
                 onPress={handleAddIngredient}
-                className="flex-1 py-4 bg-emerald-500 rounded-xl"
-                activeOpacity={0.8}
+                disabled={loading}
+                className="flex-1 py-4 bg-emerald-500 rounded-xl active:bg-emerald-600"
               >
-                <Text className="font-medium text-center text-white">
-                  Add Ingredient
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
+                {loading ? (
+                  <ActivityIndicator color="white" size="small" />
+                ) : (
+                  <Text className="font-medium text-center text-white">
+                    Add Ingredient
+                  </Text>
+                )}
+              </Pressable>
+              <Pressable
                 onPress={handleCloseSheet}
-                className="flex-1 py-4 border border-gray-300 rounded-xl"
-                activeOpacity={0.8}
+                className="flex-1 py-4 border border-gray-300 rounded-xl active:bg-gray-100"
               >
                 <Text className="font-medium text-center text-gray-700">
                   Cancel
                 </Text>
-              </TouchableOpacity>
+              </Pressable>
             </View>
           </View>
         </BottomSheetScrollView>

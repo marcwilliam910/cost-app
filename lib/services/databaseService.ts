@@ -14,26 +14,14 @@ export const createDocument = async (
   });
 };
 
-export async function getTableData(
-  collectionId: string,
-  userId: string
-): Promise<AppwriteIngredient[]> {
+export async function getTableData(collectionId: string, userId: string) {
   const res = await databases.listDocuments(
     appwriteConfig.databaseId,
     collectionId,
-    [Query.equal("userId", userId)]
+    [Query.equal("userId", userId), Query.orderDesc("$createdAt")]
   );
 
-  return res.documents.map((doc) => ({
-    $id: doc.$id,
-    name: doc.name,
-    stock: Number(doc.stock),
-    unit: doc.unit,
-    userId: doc.userId,
-    quantity: Number(doc.quantity),
-    cost: Number(doc.cost),
-    expires: new Date(doc.expires), // convert to Date
-  }));
+  return res.documents;
 }
 
 export async function getRowCount(collectionId: string, userId: string) {

@@ -1,6 +1,6 @@
 import {AppwriteIngredient} from "@/app/(tabs)/inventory";
 import {createDocument, getTableData} from "@/lib/services/databaseService";
-import {subscribeUserIngredients} from "@/lib/services/subscriptionServices";
+import {subscribeUserIngredients} from "@/lib/services/ingredientsSubscriptionService";
 import {createContext, useContext, useEffect, useState} from "react";
 import {Models} from "react-native-appwrite";
 import {useAuth} from "./AuthContext";
@@ -27,10 +27,22 @@ export function IngredientsProvider({children}: {children: React.ReactNode}) {
       try {
         setLoading(true);
         // Initial fetch
-        const ingredients = await getTableData(
+        const ingredientsRes = await getTableData(
           "ingredients",
           user?.$id as string
         );
+
+        const ingredients = ingredientsRes.map((doc) => ({
+          $id: doc.$id,
+          name: doc.name,
+          stock: Number(doc.stock),
+          unit: doc.unit,
+          userId: doc.userId,
+          quantity: Number(doc.quantity),
+          cost: Number(doc.cost),
+          expires: new Date(doc.expires), // convert to Date
+        }));
+
         setIngredients(ingredients);
 
         // Subscribe

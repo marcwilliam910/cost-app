@@ -7,7 +7,6 @@ import {router} from "expo-router";
 import {useState} from "react";
 import {
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -18,6 +17,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import {showMessage} from "react-native-flash-message";
 
 type FormType = {
   email: string;
@@ -96,24 +96,39 @@ export default function RegisterScreen() {
     setSubmitting(true);
 
     try {
-      await register(
+      const {success} = await register(
         form.email,
         form.password,
         form.fullName,
         form.businessName
       );
 
-      Alert.alert("Success", "User created successfully");
+      if (success) {
+        showMessage({
+          message: "Registration Successful",
+          description: "Welcome! Your account has been created.",
+          type: "success",
+        });
+      }
     } catch (error: any) {
       if (error.code === 400) {
-        Alert.alert(
-          "Registration Failed",
-          "Invalid input. Please check your details."
-        );
+        showMessage({
+          message: "Registration Failed",
+          description: "Invalid input. Please check your details.",
+          type: "danger",
+        });
       } else if (error.code === 409) {
-        Alert.alert("Registration Failed", "This email is already registered.");
+        showMessage({
+          message: "Registration Failed",
+          description: "This email is already registered.",
+          type: "danger",
+        });
       } else {
-        Alert.alert("Error", error.message || "An unexpected error occurred");
+        showMessage({
+          message: "Registration Failed",
+          description: "An unexpected error occurred. Please try again.",
+          type: "danger",
+        });
       }
     } finally {
       setSubmitting(false);
