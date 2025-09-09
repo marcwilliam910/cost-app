@@ -18,7 +18,7 @@
         "backgroundColor": "#ffffff"
       },
       "edgeToEdgeEnabled": true,
-      "package": "com.marc.grow"
+      "package": "com.grow.grow"
     },
     "web": {
       "bundler": "metro",
@@ -35,8 +35,20 @@
           "resizeMode": "contain",
           "backgroundColor": "#ffffff"
         }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/grow_icon.png",
+          "color": "#ffffff"
+        }
       ]
     ],
+    "notification": {
+      "icon": "./assets/grow_icon.png",
+      "color": "#ffffff",
+      "iosDisplayInForeground": true
+    },
     "experiments": {
       "typedRoutes": true
     },

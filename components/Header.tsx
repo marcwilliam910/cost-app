@@ -1,12 +1,32 @@
 import {useAuth} from "@/context/AuthContext";
 import {Ionicons} from "@expo/vector-icons";
 import {Image} from "expo-image";
-import React, {useState} from "react";
-import {ActivityIndicator, Modal, Pressable, Text, View} from "react-native";
+import React, {useEffect, useState} from "react";
+import {
+  ActivityIndicator,
+  Alert,
+  Linking,
+  Modal,
+  Pressable,
+  Text,
+  View,
+} from "react-native";
+import NotificationService from "../lib/services/notificationService";
 
 const Header = () => {
   const [modalVisible, setModalVisible] = useState(false);
   const {user, logout, isLoading} = useAuth();
+  const [notificationsEnabled, setNotificationsEnabled] = useState(false);
+
+  // Add this useEffect to check initial notification status
+  useEffect(() => {
+    const checkNotificationStatus = async () => {
+      const {status} = await NotificationService.getPermissionsAsync();
+      setNotificationsEnabled(status === "granted");
+    };
+    checkNotificationStatus();
+  }, []);
+
   return (
     <>
       {/* Fixed Header */}
@@ -92,6 +112,70 @@ const Header = () => {
               <Text className="text-base font-semibold text-gray-800">
                 Edit Profile
               </Text>
+            </Pressable>
+
+            <Pressable
+              className="flex-row items-center justify-between w-full px-6 py-4 mb-3 border border-gray-200 bg-gray-50 rounded-xl"
+              onPress={async () => {
+                if (notificationsEnabled) {
+                  // Turn off notifications
+                  await NotificationService.cancelAllNotifications();
+                  setNotificationsEnabled(false);
+                } else {
+                  // Turn on notifications - request permissions
+                  const token =
+                    await NotificationService.registerForPushNotifications();
+                  if (token) {
+                    setNotificationsEnabled(true);
+                  } else {
+                    // Permission denied, open settings
+                    Alert.alert(
+                      "Notifications Disabled",
+                      "Please enable notifications in your device settings to receive expiration alerts.",
+                      [
+                        {text: "Cancel", style: "cancel"},
+                        {
+                          text: "Open Settings",
+                          onPress: () => Linking.openSettings(),
+                        },
+                      ]
+                    );
+                  }
+                }
+              }}
+              style={({pressed}) => ({
+                backgroundColor: pressed ? "#f3f4f6" : "#f9fafb",
+                transform: [{scale: pressed ? 0.98 : 1}],
+              })}
+            >
+              <View className="flex-row items-center">
+                <View className="flex items-center justify-center mr-3">
+                  <Ionicons
+                    name={
+                      notificationsEnabled
+                        ? "notifications"
+                        : "notifications-off"
+                    }
+                    size={18}
+                    color={notificationsEnabled ? "#0ecc8f" : "#6b7280"}
+                  />
+                </View>
+                <Text className="text-base font-semibold text-gray-800">
+                  Notifications
+                </Text>
+              </View>
+              <View
+                className={`w-12 h-6 rounded-full ${notificationsEnabled ? "bg-green-500" : "bg-gray-300"}`}
+                style={{position: "relative"}}
+              >
+                <View
+                  className={`w-5 h-5 bg-white rounded-full shadow-sm ${notificationsEnabled ? "translate-x-6" : "translate-x-0.5"}`}
+                  style={{
+                    position: "absolute",
+                    top: 2,
+                  }}
+                />
+              </View>
             </Pressable>
 
             <Pressable

@@ -13,6 +13,7 @@ import {useFocusEffect} from "expo-router";
 import {useCallback, useMemo, useRef, useState} from "react";
 import {
   ActivityIndicator,
+  Alert,
   FlatList,
   Keyboard,
   Platform,
@@ -24,7 +25,7 @@ import {
 } from "react-native";
 import {showMessage} from "react-native-flash-message";
 import {useSafeAreaInsets} from "react-native-safe-area-context";
-import {useBottomSheetBackHandler} from "../hooks/useBottomSheetBackHandler";
+import useBottomSheetBackHandler from "../hooks/useBottomSheetBackHandler";
 
 // types
 type RecipeInput = {
@@ -89,7 +90,7 @@ export function validateRecipe(
 }
 
 export default function Recipes() {
-  const {recipes, loading, addRecipe} = useRecipes();
+  const {recipes, loading, addRecipe, deleteRecipe, editRecipe} = useRecipes();
   const {ingredients} = useIngredients();
   const [isCustomProfit, setIsCustomProfit] = useState(false);
   const [customProfit, setCustomProfit] = useState("");
@@ -110,6 +111,8 @@ export default function Recipes() {
   const addRecipeSheetRef = useRef<BottomSheet>(null);
   const snapPoints = useMemo(() => ["90%"], []);
   const setSheetIndex = useBottomSheetBackHandler(addRecipeSheetRef);
+  const [isEditing, setIsEditing] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
 
   // toggle selection
   const toggleIngredient = (id: string) => {
@@ -140,6 +143,7 @@ export default function Recipes() {
   const handleCloseSheet = useCallback(() => {
     addRecipeSheetRef.current?.close();
     Keyboard.dismiss();
+    setIsEditing(false);
     cleanInputFields();
   }, []);
 
@@ -149,6 +153,9 @@ export default function Recipes() {
     setCustomProfit("");
     setSelectedIngredients({});
     setSearchQuery("");
+    setIsEditing(false);
+    setSelectedId(null);
+    setErrors({});
   };
 
   const handleAddRecipe = async () => {
@@ -195,6 +202,101 @@ export default function Recipes() {
     } finally {
       handleCloseSheet();
     }
+  };
+
+  const handleDeleteRecipe = async (id: string) => {
+    const confirmDelete = async () => {
+      try {
+        await deleteRecipe(id);
+        showMessage({
+          message: "Recipe Deleted",
+          description: "The recipe has been removed from your collection.",
+          type: "success",
+        });
+      } catch (error) {
+        console.error("Failed to delete recipe:", error);
+        showMessage({
+          message: "Failed to delete recipe",
+          description: "Please try again.",
+          type: "danger",
+        });
+      }
+    };
+
+    Alert.alert(
+      "Delete Recipe",
+      "Are you sure you want to delete this recipe? This action cannot be undone.",
+      [
+        {text: "Cancel", style: "cancel"},
+        {text: "Delete", style: "destructive", onPress: confirmDelete},
+      ]
+    );
+  };
+
+  const handleEditRecipe = async () => {
+    if (!selectedId) return;
+    const numericIngredients = Object.fromEntries(
+      Object.entries(selectedIngredients).map(([key, value]) => [
+        key,
+        Number(value),
+      ])
+    );
+
+    const input: RecipeInput = {
+      name: newRecipe.name.trim(),
+      servings: Number(newRecipe.servings),
+      targetProfit: isCustomProfit
+        ? Number(customProfit)
+        : Number(newRecipe.targetProfit),
+      ingredients: numericIngredients,
+    };
+
+    if (!validateRecipe(input, setErrors)) return;
+
+    try {
+      const payload = {
+        ...input,
+        ingredients: JSON.stringify(numericIngredients),
+      };
+
+      await editRecipe(selectedId, payload);
+      showMessage({
+        message: "Recipe Updated",
+        description: `${input.name} has been updated in your recipes.`,
+        type: "success",
+      });
+    } catch (err) {
+      console.error(err);
+      showMessage({
+        message: "Failed to update recipe",
+        description: "Please try again.",
+        type: "danger",
+      });
+    } finally {
+      handleCloseSheet();
+    }
+  };
+
+  const onEditClick = async (id: string) => {
+    setSelectedId(id);
+    setIsEditing(true);
+    const editingRecipe = recipes.find((r) => r.$id === id);
+    if (!editingRecipe) return;
+
+    setNewRecipe({
+      name: editingRecipe.name,
+      servings: editingRecipe.servings.toString(),
+      targetProfit: editingRecipe.targetProfit.toString(),
+    });
+    setSelectedIngredients(
+      Object.fromEntries(
+        Object.entries(editingRecipe.ingredients).map(([key, value]) => [
+          key,
+          value.toString(),
+        ])
+      )
+    );
+    handleOpenSheet();
   };
 
   const onFormChange = (field: string, value: string) => {
@@ -252,7 +354,7 @@ export default function Recipes() {
           {/* Add Button */}
           <Pressable
             onPress={handleOpenSheet}
-            className="flex-row items-center px-6 py-3 bg-blue-200 rounded-lg"
+            className="flex-row items-center px-6 py-3 bg-blue-200 rounded-lg active:bg-blue-300"
           >
             <Ionicons name="add-circle-outline" size={20} color="blue" />
             <Text className="ml-2 text-base font-medium text-blue-600">
@@ -282,20 +384,24 @@ export default function Recipes() {
           {/* Header with Add Button */}
           <View className="flex-row items-center justify-between p-4">
             <Text className="text-xl font-bold text-gray-900">My Recipes</Text>
-            <TouchableOpacity
+            <Pressable
               onPress={handleOpenSheet}
-              className="p-3 rounded-full bg-emerald-500"
-              activeOpacity={0.8}
+              className="p-3 rounded-full bg-emerald-500 active:bg-emerald-600"
             >
               <Ionicons name="restaurant" size={20} color="white" />
-            </TouchableOpacity>
+            </Pressable>
           </View>
 
           {/* Recipe List */}
           <FlatList
             data={recipes}
             renderItem={({item}) => (
-              <RecipeCard recipe={item} className="bg-white" />
+              <RecipeCard
+                recipe={item}
+                className="bg-white"
+                handleDelete={handleDeleteRecipe}
+                handleEdit={onEditClick}
+              />
             )}
             keyExtractor={(item) => item.$id.toString()}
             showsVerticalScrollIndicator={false}
@@ -535,19 +641,35 @@ export default function Recipes() {
 
             {/* Action Buttons */}
             <View className="gap-3">
-              <Pressable
-                onPress={handleAddRecipe}
-                className={`flex-1 py-4 bg-emerald-500 rounded-xl active:bg-emerald-600`}
-                disabled={loading}
-              >
-                {loading ? (
-                  <ActivityIndicator color="white" size="small" />
-                ) : (
-                  <Text className="font-medium text-center text-white">
-                    Add Recipe
-                  </Text>
-                )}
-              </Pressable>
+              {isEditing ? (
+                <Pressable
+                  onPress={handleEditRecipe}
+                  className={`flex-1 py-4 bg-emerald-500 rounded-xl active:bg-emerald-600`}
+                  disabled={loading}
+                >
+                  {loading ? (
+                    <ActivityIndicator color="white" size="small" />
+                  ) : (
+                    <Text className="font-medium text-center text-white">
+                      Edit Recipe
+                    </Text>
+                  )}
+                </Pressable>
+              ) : (
+                <Pressable
+                  onPress={handleAddRecipe}
+                  className={`flex-1 py-4 bg-emerald-500 rounded-xl active:bg-emerald-600`}
+                  disabled={loading}
+                >
+                  {loading ? (
+                    <ActivityIndicator color="white" size="small" />
+                  ) : (
+                    <Text className="font-medium text-center text-white">
+                      Add Recipe
+                    </Text>
+                  )}
+                </Pressable>
+              )}
               <Pressable
                 onPress={handleCloseSheet}
                 className="flex-1 py-4 border border-gray-300 rounded-xl active:bg-gray-100"

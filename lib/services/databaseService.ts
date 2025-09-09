@@ -14,6 +14,49 @@ export const createDocument = async (
   });
 };
 
+export const deleteDocument = async (
+  collectionId: string,
+  documentId: string
+) => {
+  return await databases.deleteDocument({
+    databaseId: appwriteConfig.databaseId,
+    collectionId: collectionId,
+    documentId: documentId,
+  });
+};
+
+export async function updateDocument(
+  collectionId: string,
+  documentId: string,
+  data: Record<string, unknown>
+) {
+  return await databases.updateDocument({
+    databaseId: appwriteConfig.databaseId,
+    collectionId: collectionId,
+    documentId: documentId,
+    data,
+  });
+}
+
+export async function updateIngredientNotification(
+  ingredientId: string,
+  notificationId: string
+) {
+  try {
+    await databases.updateDocument({
+      databaseId: appwriteConfig.databaseId,
+      collectionId: appwriteConfig.ingredientsCollectionId,
+      documentId: ingredientId,
+      data: {
+        notificationId,
+        notificationScheduled: true,
+      },
+    });
+  } catch (error) {
+    console.error("Failed to update ingredient notification info:", error);
+  }
+}
+
 export async function getTableData(collectionId: string, userId: string) {
   const res = await databases.listDocuments(
     appwriteConfig.databaseId,

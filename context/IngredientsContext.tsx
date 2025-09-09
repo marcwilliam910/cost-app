@@ -1,5 +1,11 @@
 import {AppwriteIngredient} from "@/app/(tabs)/inventory";
-import {createDocument, getTableData} from "@/lib/services/databaseService";
+import {AppwriteRecipe} from "@/app/(tabs)/recipes";
+import {
+  createDocument,
+  deleteDocument,
+  getTableData,
+  updateDocument,
+} from "@/lib/services/databaseService";
 import {subscribeUserIngredients} from "@/lib/services/ingredientsSubscriptionService";
 import {createContext, useContext, useEffect, useState} from "react";
 import {Models} from "react-native-appwrite";
@@ -8,8 +14,8 @@ import {useAuth} from "./AuthContext";
 type ContextType = {
   ingredients: AppwriteIngredient[];
   addIngredient: (data: any) => Promise<Models.Document>;
-  // updateIngredient: (id: string, data: any) => Promise<Models.Document>;
-  // deleteIngredient: (id: string) => Promise<Models.Document>;
+  editIngredient: (id: string, data: any) => Promise<Models.Document>;
+  deleteIngredient: (id: string, userId: string) => Promise<void>;
   loading: boolean;
 };
 
@@ -73,20 +79,55 @@ export function IngredientsProvider({children}: {children: React.ReactNode}) {
   }, [user?.$id]);
 
   // ✅ Expose functions here
-  async function addIngredient(data: Omit<AppwriteIngredient, "$id">) {
-    return createDocument("ingredients", {...data, userId: user?.$id});
+  function addIngredient(data: Omit<AppwriteIngredient, "$id">) {
+    return createDocument("ingredients", {
+      ...data,
+      userId: user?.$id,
+      notificationScheduled: false, // Initialize as false
+    });
   }
 
-  //   async function updateIngredient(id, data) {
-  //     return databases.updateDocument("dbId", "ingredients", id, data);
-  //   }
+  function editIngredient(id: string, data: Partial<AppwriteIngredient>) {
+    return updateDocument("ingredients", id, data);
+  }
 
-  //   async function deleteIngredient(id) {
-  //     return databases.deleteDocument("dbId", "ingredients", id);
-  //   }
+  async function deleteIngredient(id: string, userId: string) {
+    // delete the ingredient row
+    await deleteDocument("ingredients", id);
+
+    // get all recipes of the user
+    const recipes = (await getTableData(
+      "recipes",
+      userId
+    )) as unknown as AppwriteRecipe[];
+
+    for (const recipe of recipes) {
+      // parse ingredients if stored as string
+      const ingredients =
+        typeof recipe.ingredients === "string"
+          ? JSON.parse(recipe.ingredients)
+          : recipe.ingredients;
+
+      if (ingredients[id] !== undefined) {
+        delete ingredients[id];
+
+        await updateDocument("recipes", recipe.$id, {
+          ingredients: JSON.stringify(ingredients), // re-stringify for Appwrite
+        });
+      }
+    }
+  }
 
   return (
-    <IngredientsContext.Provider value={{ingredients, addIngredient, loading}}>
+    <IngredientsContext.Provider
+      value={{
+        ingredients,
+        addIngredient,
+        deleteIngredient,
+        loading,
+        editIngredient,
+      }}
+    >
       {children}
     </IngredientsContext.Provider>
   );

@@ -3,7 +3,17 @@ import {Ionicons} from "@expo/vector-icons";
 import {differenceInDays, format, startOfDay} from "date-fns";
 import {Pressable, Text, View} from "react-native";
 
-const InventoryCard = ({ingredient}: {ingredient: AppwriteIngredient}) => {
+type InventoryCardProps = {
+  ingredient: AppwriteIngredient;
+  handleDelete: (ingredient: AppwriteIngredient) => void;
+  handleEdit: (ingredient: AppwriteIngredient) => void;
+};
+
+const InventoryCard = ({
+  ingredient,
+  handleDelete,
+  handleEdit,
+}: InventoryCardProps) => {
   const today = startOfDay(new Date()); // Start of today
 
   const daysUntilExpiry = ingredient.expires
@@ -38,10 +48,16 @@ const InventoryCard = ({ingredient}: {ingredient: AppwriteIngredient}) => {
           </Text>
         </View>
         <View className="flex-row gap-3">
-          <Pressable className="p-2 rounded-full bg-gray-50">
+          <Pressable
+            className="p-2 rounded-full bg-gray-50 active:bg-gray-200"
+            onPress={() => handleEdit(ingredient)}
+          >
             <Ionicons name="create-outline" size={18} color="#6b7280" />
           </Pressable>
-          <Pressable className="p-2 rounded-full bg-red-50">
+          <Pressable
+            className="p-2 rounded-full bg-red-50 active:bg-gray-200"
+            onPress={() => handleDelete(ingredient)}
+          >
             <Ionicons name="trash-outline" size={18} color="#ef4444" />
           </Pressable>
         </View>

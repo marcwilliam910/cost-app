@@ -1,13 +1,23 @@
-import RecipeCard from "@/components/RecipeCard";
+import RecipeCardSkeleton from "@/components/skeletons/recipeCardSkeleton";
 import {useAuth} from "@/context/AuthContext";
 import {useIngredients} from "@/context/IngredientsContext";
 import {useRecipes} from "@/context/RecipesContext";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import {LinearGradient} from "expo-linear-gradient";
+import * as Notifications from "expo-notifications";
 import {router} from "expo-router";
-import {FlatList, Pressable, ScrollView, Text, View} from "react-native";
+import {
+  Button,
+  FlatList,
+  Pressable,
+  ScrollView,
+  Text,
+  View,
+} from "react-native";
 import {useSafeAreaInsets} from "react-native-safe-area-context";
+import useRecipeCost from "../hooks/useRecipe";
 import {AppwriteIngredient} from "./inventory";
+import {AppwriteRecipe} from "./recipes";
 
 export default function Dashboard() {
   const {user} = useAuth();
@@ -35,6 +45,25 @@ export default function Dashboard() {
         new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
     )
     .slice(0, 3);
+
+  // Test ingredient expiration notification
+  const testIngredientNotification = async () => {
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title: "🚨 Ingredient Expiring Soon!",
+        body: "Test Tomatoes expires in 3 days (Dec 25, 2024)",
+        data: {
+          ingredientId: "test-123",
+          type: "expiration_alert",
+        },
+        sound: "default",
+      },
+      trigger: {
+        type: Notifications.SchedulableTriggerInputTypes.DATE,
+        date: new Date(Date.now() + 3 * 1000), // 3 seconds from now
+      },
+    });
+  };
 
   return (
     <ScrollView
@@ -68,6 +97,11 @@ export default function Dashboard() {
             Smart Costing & Inventory Tracker
           </Text>
         </LinearGradient>
+
+        <Button
+          title="Test Ingredient Notification"
+          onPress={testIngredientNotification}
+        />
 
         {/* Quick Stats */}
         <View className="flex-row gap-4">
@@ -259,6 +293,59 @@ const ExpiringCard = ({ingredient}: {ingredient: AppwriteIngredient}) => {
                 ? "Expires tomorrow"
                 : `Expires in ${daysUntilExpiry} days`}
         </Text>
+      </View>
+    </View>
+  );
+};
+
+const RecipeCard = ({
+  recipe,
+  className,
+}: {
+  recipe: AppwriteRecipe;
+  className?: string;
+}) => {
+  const {loading, error, totalCost, pricePerServing, totalAmount, ingredients} =
+    useRecipeCost(recipe);
+
+  if (loading) return <RecipeCardSkeleton />;
+
+  if (error) {
+    return (
+      <View className="p-4 mb-3 bg-red-100 rounded-lg">
+        <Text className="text-red-600">Error: {error}</Text>
+      </View>
+    );
+  }
+
+  return (
+    <View className={`p-4 mb-3 rounded-lg gap-3 ${className}`}>
+      <View className="flex-row items-start justify-between">
+        <View className="flex-1 gap-1">
+          <Text className="text-lg font-semibold text-gray-800">
+            {recipe.name}
+          </Text>
+          <Text className="text-sm text-gray-500">
+            {recipe.servings} serving{recipe.servings > 1 ? "s" : ""}
+          </Text>
+        </View>
+
+        <View className="items-end gap-2">
+          <Text className="text-base font-semibold text-teal-600">
+            ₱{pricePerServing.toFixed(2)}/serving
+          </Text>
+        </View>
+      </View>
+
+      <View className="gap-2 pt-2 border-t border-gray-100">
+        <View className="flex-row items-center justify-between">
+          <Text className="text-sm text-gray-500">
+            Cost: ₱{totalCost.toFixed(2)}
+          </Text>
+          <Text className="text-sm font-medium text-gray-700">
+            Total: ₱{totalAmount.toFixed(2)}
+          </Text>
+        </View>
       </View>
     </View>
   );

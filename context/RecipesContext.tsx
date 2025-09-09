@@ -1,5 +1,10 @@
 import {AppwriteRecipe} from "@/app/(tabs)/recipes";
-import {createDocument, getTableData} from "@/lib/services/databaseService";
+import {
+  createDocument,
+  deleteDocument,
+  getTableData,
+  updateDocument,
+} from "@/lib/services/databaseService";
 import {subscribeUserRecipes} from "@/lib/services/recipesSubscriptionService";
 import {createContext, useContext, useEffect, useState} from "react";
 import {Models} from "react-native-appwrite";
@@ -9,6 +14,8 @@ type RecipeContextType = {
   recipes: AppwriteRecipe[];
   loading: boolean;
   addRecipe: (data: any) => Promise<Models.Document>;
+  deleteRecipe: (id: string) => Promise<void>;
+  editRecipe: (id: string, data: any) => Promise<Models.Document>;
 };
 
 const RecipeContext = createContext<RecipeContextType | undefined>(undefined);
@@ -71,12 +78,22 @@ export default function RecipeContextProvider({
     };
   }, [user?.$id]);
 
-  const addRecipe = async (data: any) => {
+  const addRecipe = (data: any) => {
     return createDocument("recipes", {...data, userId: user?.$id});
   };
 
+  const deleteRecipe = async (id: string) => {
+    await deleteDocument("recipes", id);
+  };
+
+  const editRecipe = (id: string, data: AppwriteRecipe) => {
+    return updateDocument("recipes", id, data);
+  };
+
   return (
-    <RecipeContext.Provider value={{recipes, loading, addRecipe}}>
+    <RecipeContext.Provider
+      value={{recipes, loading, addRecipe, deleteRecipe, editRecipe}}
+    >
       {children}
     </RecipeContext.Provider>
   );

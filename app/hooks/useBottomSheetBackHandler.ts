@@ -1,7 +1,7 @@
 import {useCallback, useEffect, useState} from "react";
 import {BackHandler} from "react-native";
 
-export function useBottomSheetBackHandler(sheetRef: any) {
+export default function useBottomSheetBackHandler(sheetRef: any) {
   const [sheetIndex, setSheetIndex] = useState(-1);
 
   const handleBackPress = useCallback(() => {
