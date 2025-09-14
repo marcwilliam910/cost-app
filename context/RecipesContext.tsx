@@ -1,4 +1,3 @@
-import {AppwriteRecipe} from "@/app/(tabs)/recipes";
 import {
   createDocument,
   deleteDocument,
@@ -6,9 +5,21 @@ import {
   updateDocument,
 } from "@/lib/services/databaseService";
 import {subscribeUserRecipes} from "@/lib/services/recipesSubscriptionService";
-import {createContext, useContext, useEffect, useState} from "react";
+import {createContext, useContext, useEffect, useMemo, useState} from "react";
 import {Models} from "react-native-appwrite";
 import {useAuth} from "./AuthContext";
+
+export type AppwriteRecipe = {
+  $id: string;
+  name: string;
+  servings: number;
+  targetProfit: number;
+  ingredients: {
+    [key: string]: number;
+  };
+  createdAt: Date;
+  userId: string;
+};
 
 type RecipeContextType = {
   recipes: AppwriteRecipe[];
@@ -20,6 +31,24 @@ type RecipeContextType = {
 
 const RecipeContext = createContext<RecipeContextType | undefined>(undefined);
 
+// Helper function to transform recipe documents consistently
+const transformRecipeDoc = (doc: any): AppwriteRecipe => ({
+  $id: doc.$id,
+  name: doc.name,
+  servings: Number(doc.servings),
+  targetProfit: Number(doc.targetProfit),
+  ingredients:
+    typeof doc.ingredients === "string"
+      ? JSON.parse(doc.ingredients)
+      : doc.ingredients,
+  userId: doc.userId,
+  // Handle missing or invalid createdAt
+  createdAt:
+    doc.createdAt && !isNaN(new Date(doc.createdAt).getTime())
+      ? new Date(doc.createdAt)
+      : new Date(),
+});
+
 export default function RecipeContextProvider({
   children,
 }: {
@@ -30,35 +59,47 @@ export default function RecipeContextProvider({
 
   const {user} = useAuth();
 
+  // Sort recipes by creation date (most recent first)
+  const sortedRecipes = useMemo(() => {
+    return [...recipes].sort(
+      (a, b) => b.createdAt.getTime() - a.createdAt.getTime()
+    );
+  }, [recipes]);
+
   useEffect(() => {
     let unsubscribe: (() => void) | null = null;
 
-    async function setupIngredientsSubscription() {
+    async function setupRecipesSubscription() {
       try {
         setLoading(true);
         // Initial fetch
         const recipesRes = await getTableData("recipes", user?.$id as string);
 
-        const recipes = recipesRes.map((doc) => ({
-          $id: doc.$id,
-          name: doc.name,
-          servings: Number(doc.servings),
-          targetProfit: Number(doc.targetProfit),
-          ingredients: JSON.parse(doc.ingredients),
-          userId: doc.userId,
-          createdAt: new Date(doc.createdAt),
-        }));
-
+        // Transform documents consistently
+        const recipes = recipesRes.map(transformRecipeDoc);
         setRecipes(recipes);
 
         // Subscribe
         unsubscribe = subscribeUserRecipes(user!.$id, (doc, event) => {
           setRecipes((prev) => {
-            if (event === "create") return [...prev, doc];
-            if (event === "update")
-              return prev.map((ing) => (ing.$id === doc.$id ? doc : ing));
-            if (event === "delete")
-              return prev.filter((ing) => ing.$id !== doc.$id);
+            if (event === "create") {
+              const exists = prev.find((rec) => rec.$id === doc.$id);
+              if (exists) return prev; // Don't add if it already exists
+
+              // Transform the document the same way as initial fetch
+              return [...prev, transformRecipeDoc(doc)];
+            }
+
+            if (event === "update") {
+              return prev.map((rec) =>
+                rec.$id === doc.$id ? transformRecipeDoc(doc) : rec
+              );
+            }
+
+            if (event === "delete") {
+              return prev.filter((rec) => rec.$id !== doc.$id);
+            }
+
             return prev;
           });
         });
@@ -70,7 +111,7 @@ export default function RecipeContextProvider({
     }
 
     if (user?.$id) {
-      setupIngredientsSubscription();
+      setupRecipesSubscription();
     }
 
     return () => {
@@ -92,7 +133,13 @@ export default function RecipeContextProvider({
 
   return (
     <RecipeContext.Provider
-      value={{recipes, loading, addRecipe, deleteRecipe, editRecipe}}
+      value={{
+        recipes: sortedRecipes, // Return sorted recipes
+        loading,
+        addRecipe,
+        deleteRecipe,
+        editRecipe,
+      }}
     >
       {children}
     </RecipeContext.Provider>

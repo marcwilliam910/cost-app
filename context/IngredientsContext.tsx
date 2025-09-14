@@ -19,6 +19,25 @@ type ContextType = {
   loading: boolean;
 };
 
+// Helper function to transform documents consistently
+const transformIngredientDoc = (doc: any) => ({
+  $id: doc.$id,
+  name: doc.name,
+  stock: Number(doc.stock),
+  unit: doc.unit,
+  userId: doc.userId,
+  quantity: Number(doc.quantity),
+  cost: Number(doc.cost),
+  expires: new Date(doc.expires),
+  notificationId: doc.notificationId,
+  notificationScheduled: doc.notificationScheduled,
+  // Use current time if $createdAt is missing/invalid
+  $createdAt:
+    doc.$createdAt && !isNaN(new Date(doc.$createdAt).getTime())
+      ? new Date(doc.$createdAt)
+      : new Date(),
+});
+
 const IngredientsContext = createContext<ContextType | undefined>(undefined);
 
 export function IngredientsProvider({children}: {children: React.ReactNode}) {
@@ -47,6 +66,9 @@ export function IngredientsProvider({children}: {children: React.ReactNode}) {
           quantity: Number(doc.quantity),
           cost: Number(doc.cost),
           expires: new Date(doc.expires), // convert to Date
+          notificationId: doc.notificationId,
+          notificationScheduled: doc.notificationScheduled,
+          $createdAt: new Date(doc.$createdAt),
         }));
 
         setIngredients(ingredients);
@@ -54,11 +76,24 @@ export function IngredientsProvider({children}: {children: React.ReactNode}) {
         // Subscribe
         unsubscribe = subscribeUserIngredients(user!.$id, (doc, event) => {
           setIngredients((prev) => {
-            if (event === "create") return [...prev, doc];
-            if (event === "update")
-              return prev.map((ing) => (ing.$id === doc.$id ? doc : ing));
-            if (event === "delete")
+            if (event === "create") {
+              // Check if ingredient already exists to prevent duplicates
+              const exists = prev.find((ing) => ing.$id === doc.$id);
+              if (exists) return prev; // Don't add if it already exists
+
+              return [...prev, transformIngredientDoc(doc)];
+            }
+
+            if (event === "update") {
+              return prev.map((ing) =>
+                ing.$id === doc.$id ? transformIngredientDoc(doc) : ing
+              );
+            }
+
+            if (event === "delete") {
               return prev.filter((ing) => ing.$id !== doc.$id);
+            }
+
             return prev;
           });
         });

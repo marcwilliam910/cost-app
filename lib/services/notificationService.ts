@@ -1,14 +1,28 @@
 import {AppwriteIngredient} from "@/app/(tabs)/inventory";
+import {appwriteConfig, databases} from "@/lib/appwrite";
 import Constants from "expo-constants";
 import * as Device from "expo-device";
 import * as Notifications from "expo-notifications";
 import {Platform} from "react-native";
+import {ID, Query} from "react-native-appwrite";
+
+export interface Alert {
+  $id: string;
+  userId: string;
+  ingredientId: string;
+  ingredientName: string;
+  alertType: "expiration_warning";
+  message: string;
+  expirationDate: string;
+  isRead: boolean;
+  $createdAt: Date;
+}
 
 // Configure notification handler
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
     shouldPlaySound: true,
-    shouldSetBadge: false,
+    shouldSetBadge: true,
     shouldShowBanner: true,
     shouldShowList: true,
   }),
@@ -18,10 +32,9 @@ class NotificationService {
   async getPermissionsAsync() {
     return await Notifications.getPermissionsAsync();
   }
+
   async registerForPushNotifications() {
     let token;
-
-    console.log("🔔 Registering for push notifications...");
 
     if (Platform.OS === "android") {
       await Notifications.setNotificationChannelAsync("default", {
@@ -59,34 +72,115 @@ class NotificationService {
     return token;
   }
 
+  async getUnreadCount(userId: string) {
+    try {
+      // Compute cutoff date = now + 3 days
+      const cutoff = new Date();
+      cutoff.setDate(cutoff.getDate() + 3);
+
+      const alerts = await databases.listDocuments(
+        appwriteConfig.databaseId,
+        "alerts",
+        [
+          Query.equal("userId", userId),
+          Query.equal("isRead", false),
+          Query.lessThanEqual("expirationDate", cutoff.toISOString()), // <= 3 days
+        ]
+      );
+
+      return alerts.total;
+    } catch (error) {
+      console.error("Failed to fetch unread count:", error);
+      return 0;
+    }
+  }
+  async storeAlertInDatabase(
+    ingredient: Partial<AppwriteIngredient>,
+    userId: string
+  ) {
+    try {
+      const alert = await databases.createDocument(
+        appwriteConfig.databaseId,
+        "alerts",
+        ID.unique(),
+        {
+          userId: userId,
+          ingredientId: ingredient.$id,
+          ingredientName: ingredient.name,
+          alertType: "expiration_warning",
+          message: `${ingredient.name} expires in 3 days`,
+          expirationDate: ingredient.expires?.toISOString(),
+          isRead: false,
+        }
+      );
+      console.log(`📋 Stored alert in database for ${ingredient.name}`);
+      return alert;
+    } catch (error) {
+      console.error("Failed to store alert in database:", error);
+      return null;
+    }
+  }
+
   async scheduleIngredientExpirationNotification(
-    ingredient: Partial<AppwriteIngredient>
+    ingredient: Partial<AppwriteIngredient>,
+    userId: string
   ) {
     if (!ingredient.expires) return null;
+
     const expirationDate = new Date(ingredient.expires);
-    const alertDate = new Date(
-      expirationDate.getTime() - 3 * 24 * 60 * 60 * 1000
-    );
+    // Calculate alert date: 3 days before expiration
+    // const alertDate = new Date(
+    //   expirationDate.getTime() - 3 * 24 * 60 * 60 * 1000
+    // );
+
+    // for testing, 1 minute only
+    const alertDate = new Date(Date.now() + 1 * 60 * 1000);
+
+    // Don't schedule notification if alert date is in the past
     if (alertDate <= new Date()) return null;
 
-    const notificationId = await Notifications.scheduleNotificationAsync({
-      content: {
-        title: "🚨 Ingredient Expiring Soon!",
-        body: `${ingredient.name} expires in 3 days (${expirationDate.toLocaleDateString()})`,
-        data: {ingredientId: ingredient.$id, type: "expiration_alert"},
-        sound: "default",
-      },
-      trigger: {
-        type: Notifications.SchedulableTriggerInputTypes.DATE,
-        date: alertDate,
-      },
-    });
+    try {
+      // 1. Schedule the notification first
+      const notificationId = await Notifications.scheduleNotificationAsync({
+        content: {
+          title: "🚨 Ingredient Expiring Soon!",
+          body: `${ingredient.name} expires in 3 days (${expirationDate.toLocaleDateString()})`,
+          data: {
+            ingredientId: ingredient.$id,
+            type: "expiration_alert",
+            userId: userId,
+            ingredientName: ingredient.name,
+            expires: ingredient.expires,
+          },
+          sound: "default",
+        },
+        trigger: {
+          type: Notifications.SchedulableTriggerInputTypes.DATE,
+          date: alertDate,
+        },
+      });
 
-    return notificationId;
+      console.log(
+        `🔔 Scheduled notification for ${ingredient.name} on ${alertDate.toLocaleString()}`
+      );
+
+      // 2. Store alert in database - THIS IS THE CALL YOU'RE LOOKING FOR!
+      await this.storeAlertInDatabase(ingredient, userId);
+
+      return notificationId;
+    } catch (error) {
+      console.error("Failed to schedule notification:", error);
+      return null;
+    }
   }
 
   async cancelNotification(notificationId: string) {
-    await Notifications.cancelScheduledNotificationAsync(notificationId);
+    try {
+      await Notifications.cancelScheduledNotificationAsync(notificationId);
+      console.log(`🗑️ Cancelled notification: ${notificationId}`);
+    } catch (error) {
+      console.error("Failed to cancel notification:", error);
+    }
   }
 
   async cancelAllNotifications() {
@@ -95,6 +189,96 @@ class NotificationService {
 
   async getScheduledNotifications() {
     return await Notifications.getAllScheduledNotificationsAsync();
+  }
+
+  async getAlertsFromDatabase(userId: string) {
+    try {
+      const alerts = await databases.listDocuments(
+        appwriteConfig.databaseId,
+        "alerts",
+        [
+          Query.equal("userId", userId),
+          Query.orderDesc("$createdAt"),
+          Query.limit(50),
+        ]
+      );
+      return alerts.documents as unknown as Alert[];
+    } catch (error) {
+      console.error("Failed to fetch alerts:", error);
+      return [];
+    }
+  }
+
+  async markAlertAsRead(alertId: string) {
+    try {
+      await databases.updateDocument(
+        appwriteConfig.databaseId,
+        "alerts",
+        alertId,
+        {
+          isRead: true,
+          readAt: new Date().toISOString(),
+        }
+      );
+    } catch (error) {
+      console.error("Failed to mark alert as read:", error);
+    }
+  }
+
+  // Helper method to clean up notifications for deleted ingredients
+  async cleanupNotificationForIngredient(
+    ingredientId: string,
+    notificationId?: string
+  ) {
+    if (notificationId) {
+      await this.cancelNotification(notificationId);
+    }
+
+    // Also cleanup any alerts in database for this ingredient
+    try {
+      const alerts = await databases.listDocuments(
+        appwriteConfig.databaseId,
+        "alerts",
+        [Query.equal("ingredientId", ingredientId)]
+      );
+
+      for (const alert of alerts.documents) {
+        await databases.deleteDocument(
+          appwriteConfig.databaseId,
+          "alerts",
+          alert.$id
+        );
+      }
+      console.log(
+        `📋 Cleaned up ${alerts.documents.length} alerts for ingredient ${ingredientId}`
+      );
+    } catch (error) {
+      console.error("Failed to cleanup alerts for deleted ingredient:", error);
+    }
+  }
+
+  // Helper method to clean up old alerts when rescheduling
+  async cleanupOldAlertsForIngredient(ingredientId: string) {
+    try {
+      const alerts = await databases.listDocuments(
+        appwriteConfig.databaseId,
+        "alerts",
+        [Query.equal("ingredientId", ingredientId)]
+      );
+
+      for (const alert of alerts.documents) {
+        await databases.deleteDocument(
+          appwriteConfig.databaseId,
+          "alerts",
+          alert.$id
+        );
+      }
+      console.log(
+        `📋 Cleaned up ${alerts.documents.length} old alerts for rescheduling ingredient ${ingredientId}`
+      );
+    } catch (error) {
+      console.error("Failed to cleanup old alerts for rescheduling:", error);
+    }
   }
 }
 

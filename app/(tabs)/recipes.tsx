@@ -35,17 +35,6 @@ type RecipeInput = {
   ingredients: Record<string, number>;
 };
 
-export type AppwriteRecipe = {
-  $id: string;
-  name: string;
-  servings: number;
-  targetProfit: number;
-  ingredients: {
-    [key: string]: number;
-  };
-  createdAt: Date;
-};
-
 type RecipeErrors = {
   name?: string;
   servings?: string;
@@ -113,6 +102,16 @@ export default function Recipes() {
   const setSheetIndex = useBottomSheetBackHandler(addRecipeSheetRef);
   const [isEditing, setIsEditing] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const servingsInputRef = useRef<any>(null);
+
+  // Sort recipes by creation date (most recent first)
+  const sortedRecipes = useMemo(() => {
+    return [...recipes].sort(
+      (a, b) => b.createdAt.getTime() - a.createdAt.getTime()
+    );
+  }, [recipes]);
 
   // toggle selection
   const toggleIngredient = (id: string) => {
@@ -182,7 +181,7 @@ export default function Recipes() {
         ...input,
         ingredients: JSON.stringify(numericIngredients),
       };
-
+      setIsSubmitting(true);
       const res = await addRecipe(payload);
 
       if (res.$id) {
@@ -201,6 +200,7 @@ export default function Recipes() {
       });
     } finally {
       handleCloseSheet();
+      setIsSubmitting(false);
     }
   };
 
@@ -259,6 +259,7 @@ export default function Recipes() {
         ingredients: JSON.stringify(numericIngredients),
       };
 
+      setIsSubmitting(true);
       await editRecipe(selectedId, payload);
       showMessage({
         message: "Recipe Updated",
@@ -274,6 +275,7 @@ export default function Recipes() {
       });
     } finally {
       handleCloseSheet();
+      setIsSubmitting(false);
     }
   };
 
@@ -394,7 +396,7 @@ export default function Recipes() {
 
           {/* Recipe List */}
           <FlatList
-            data={recipes}
+            data={sortedRecipes}
             renderItem={({item}) => (
               <RecipeCard
                 recipe={item}
@@ -456,6 +458,8 @@ export default function Recipes() {
                 Recipe Name
               </Text>
               <BottomSheetTextInput
+                returnKeyType="next"
+                onSubmitEditing={() => servingsInputRef.current?.focus()}
                 value={newRecipe.name}
                 onChangeText={(text) => onFormChange("name", text)}
                 placeholder="Enter recipe name"
@@ -473,6 +477,7 @@ export default function Recipes() {
                 Number of Servings
               </Text>
               <BottomSheetTextInput
+                ref={servingsInputRef}
                 value={newRecipe.servings}
                 onChangeText={(text) => onFormChange("servings", text)}
                 placeholder="e.g. 8"
@@ -601,10 +606,11 @@ export default function Recipes() {
                     </View>
                   </View>
 
-                  <View style={{maxHeight: 300}}>
+                  <View style={{maxHeight: 350}}>
                     <BottomSheetFlatList
                       keyboardShouldPersistTaps="handled"
-                      // nestedScrollEnabled={true}
+                      nestedScrollEnabled={true}
+                      showsVerticalScrollIndicator={true}
                       data={ingredients.filter((ingredient) =>
                         ingredient.name
                           .toLowerCase()
@@ -625,7 +631,10 @@ export default function Recipes() {
                     />
                     <View className="p-4 bg-white border-t border-gray-200 rounded-b-xl">
                       <Text className="text-sm text-center text-gray-600">
-                        {Object.keys(selectedIngredients).length} ingredients
+                        {Object.keys(selectedIngredients).length} ingredient
+                        {Object.keys(selectedIngredients).length === 1
+                          ? ""
+                          : "s"}{" "}
                         selected
                       </Text>
                     </View>
@@ -645,9 +654,9 @@ export default function Recipes() {
                 <Pressable
                   onPress={handleEditRecipe}
                   className={`flex-1 py-4 bg-emerald-500 rounded-xl active:bg-emerald-600`}
-                  disabled={loading}
+                  disabled={loading || isSubmitting}
                 >
-                  {loading ? (
+                  {loading || isSubmitting ? (
                     <ActivityIndicator color="white" size="small" />
                   ) : (
                     <Text className="font-medium text-center text-white">
@@ -659,9 +668,9 @@ export default function Recipes() {
                 <Pressable
                   onPress={handleAddRecipe}
                   className={`flex-1 py-4 bg-emerald-500 rounded-xl active:bg-emerald-600`}
-                  disabled={loading}
+                  disabled={loading || isSubmitting}
                 >
-                  {loading ? (
+                  {loading || isSubmitting ? (
                     <ActivityIndicator color="white" size="small" />
                   ) : (
                     <Text className="font-medium text-center text-white">

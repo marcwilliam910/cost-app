@@ -2,9 +2,10 @@ import {useAuth} from "@/context/AuthContext";
 import {Ionicons} from "@expo/vector-icons";
 import {Image} from "expo-image";
 import {router} from "expo-router";
-import React, {useState} from "react";
+import React, {useRef, useState} from "react";
 import {
   ActivityIndicator,
+  Keyboard,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -57,9 +58,12 @@ export default function LoginScreen() {
     password: "",
   });
   const [showPassword, setShowPassword] = useState(false);
+  const passwordInputRef = useRef<TextInput>(null);
 
   const handleLogin = async () => {
     if (!validateForm(form, setErrors)) return;
+
+    Keyboard.dismiss();
 
     setSubmitting(true);
 
@@ -142,6 +146,8 @@ export default function LoginScreen() {
                   <View className="flex-row items-center px-2 border border-gray-200 rounded-lg bg-gray-50">
                     <Ionicons name="mail-outline" size={20} color="#9CA3AF" />
                     <TextInput
+                      onSubmitEditing={() => passwordInputRef.current?.focus()}
+                      returnKeyType="next"
                       className="flex-1 ml-3 text-base text-gray-900"
                       placeholder="Enter your email"
                       placeholderTextColor="#9CA3AF"
@@ -169,6 +175,7 @@ export default function LoginScreen() {
                       color="#9CA3AF"
                     />
                     <TextInput
+                      ref={passwordInputRef}
                       className="flex-1 ml-3 text-base text-gray-900"
                       placeholder="Enter your password"
                       placeholderTextColor="#9CA3AF"

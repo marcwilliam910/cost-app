@@ -1,6 +1,7 @@
 import InventoryCard from "@/components/InventoryCard";
 import {useAuth} from "@/context/AuthContext";
 import {useIngredients} from "@/context/IngredientsContext";
+import {useReadAlert} from "@/context/ReadAlertContext";
 import {updateIngredientNotification} from "@/lib/services/databaseService";
 import NotificationService from "@/lib/services/notificationService";
 import Ionicons from "@expo/vector-icons/Ionicons";
@@ -40,6 +41,7 @@ export type AppwriteIngredient = {
   expires: Date;
   notificationId?: string;
   notificationScheduled?: boolean;
+  $createdAt: Date;
 };
 
 type Ingredient = {
@@ -125,9 +127,22 @@ export default function Inventory() {
     useState<AppwriteIngredient | null>(null);
   const [isEditing, setIsEditing] = useState(false);
   const {user} = useAuth();
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const {fetchUnread} = useReadAlert();
 
   // usable height minus header/tabs (safe areas)
   const usableHeight = height - insets.top - insets.bottom;
+  // Add this to your component (before the JSX return)
+  const nameInputRef = useRef<any>(null);
+  const quantityInputRef = useRef<any>(null);
+  const costInputRef = useRef<any>(null);
+  const stockInputRef = useRef<any>(null);
+
+  const sortedIngredients = useMemo(() => {
+    return [...ingredients].sort(
+      (a, b) => b.$createdAt.getTime() - a.$createdAt.getTime()
+    );
+  }, [ingredients]);
 
   const cleanInputFields = () => {
     setIngredient({
@@ -176,39 +191,61 @@ export default function Inventory() {
       return;
 
     try {
+      setIsSubmitting(true);
       const expirationDate = ingredient.expires
         ? new Date(ingredient.expires)
         : new Date();
 
-      const payload: Omit<AppwriteIngredient, "$id"> = {
+      const payload: Omit<AppwriteIngredient, "$id" | "$createdAt"> = {
         name: ingredient.name.trim(),
         stock: Number(ingredient.stock),
         unit: ingredient.unit.trim(),
         quantity: Number(ingredient.quantity),
         cost: Number(ingredient.cost),
         expires: expirationDate,
+        notificationScheduled: false, // Initialize as false
       };
 
+      console.log(`🔄 Adding ingredient: ${payload.name}`);
       const res = await addIngredient(payload);
+      console.log(`✅ Ingredient added with ID: ${res?.$id}`);
 
       if (res?.$id) {
+        // Don't manually add to state - let the real-time subscription handle it
+        // This prevents the duplicate key warning
+
         try {
+          // Schedule notification
           const notificationId =
-            await NotificationService.scheduleIngredientExpirationNotification({
-              $id: res.$id,
-              name: payload.name,
-              expires: expirationDate,
-            });
+            await NotificationService.scheduleIngredientExpirationNotification(
+              {
+                $id: res.$id,
+                name: payload.name,
+                expires: expirationDate,
+              },
+              user!.$id
+            );
 
           if (notificationId) {
             // Update the document with notification info
+            console.log(
+              `🔔 Updating ingredient with notification ID: ${notificationId}`
+            );
             await updateIngredientNotification(res.$id, notificationId);
+
+            showMessage({
+              message: "Ingredient Added",
+              description: `${ingredient.name} has been added to your inventory. You'll be notified 3 days before expiration.`,
+              type: "success",
+            });
+          } else {
+            // No notification scheduled (probably expires too soon)
+            showMessage({
+              message: "Ingredient Added",
+              description: `${ingredient.name} has been added to your inventory.`,
+              type: "success",
+            });
           }
-          showMessage({
-            message: "Ingredient Added",
-            description: `${ingredient.name} has been added to your inventory. You'll be notified 3 days before expiration.`,
-            type: "success",
-          });
         } catch (error) {
           console.error("Failed to schedule notification:", error);
           // Still show success since ingredient was added successfully
@@ -218,6 +255,8 @@ export default function Inventory() {
             type: "success",
           });
         }
+
+        await fetchUnread();
       }
     } catch (error) {
       console.error("Failed to add ingredient:", error);
@@ -228,45 +267,17 @@ export default function Inventory() {
       });
     } finally {
       handleCloseSheet();
+      setIsSubmitting(false);
     }
-  }, [ingredient, handleCloseSheet]);
-
-  const handleDeleteIngredient = async (ingredient: AppwriteIngredient) => {
-    setSelectedIngredient(ingredient);
-    Alert.alert(
-      "Delete Ingredient",
-      "Are you sure you want to delete this ingredient? This action cannot be undone.",
-      [
-        {text: "Cancel", style: "cancel"},
-        {
-          text: "Delete",
-          style: "destructive",
-          onPress: () => confirmDelete(ingredient),
-        },
-      ]
-    );
-  };
+  }, [ingredient, handleCloseSheet, user]);
 
   const confirmDelete = async (ingredientToDelete: AppwriteIngredient) => {
     try {
-      // Cancel notification before deleting if it exists
-      if (ingredientToDelete.notificationId) {
-        try {
-          await NotificationService.cancelNotification(
-            ingredientToDelete.notificationId
-          );
-          console.log(
-            "🗑️ Cancelled notification for deleted ingredient:",
-            ingredientToDelete.notificationId
-          );
-        } catch (error) {
-          console.error(
-            "Failed to cancel notification for deleted ingredient:",
-            error
-          );
-          // Continue with deletion even if notification cancellation fails
-        }
-      }
+      // Use the cleanup method from NotificationService
+      await NotificationService.cleanupNotificationForIngredient(
+        ingredientToDelete.$id,
+        ingredientToDelete.notificationId
+      );
 
       await deleteIngredient(ingredientToDelete.$id, user?.$id as string);
       showMessage({
@@ -274,6 +285,8 @@ export default function Inventory() {
         description: "The ingredient has been removed from your inventory.",
         type: "success",
       });
+
+      await fetchUnread();
     } catch (error) {
       console.error("Failed to delete ingredient:", error);
       showMessage({
@@ -303,11 +316,13 @@ export default function Inventory() {
       return;
 
     try {
+      setIsSubmitting(true);
       const expirationDate = ingredient.expires
         ? new Date(ingredient.expires)
         : new Date();
 
-      const payload: Omit<AppwriteIngredient, "$id"> = {
+      // Start with the base payload
+      const payload: Partial<AppwriteIngredient> = {
         name: ingredient.name.trim(),
         stock: Number(ingredient.stock),
         unit: ingredient.unit.trim(),
@@ -316,8 +331,11 @@ export default function Inventory() {
         expires: expirationDate,
       };
 
+      // Check if expiration date changed
       const expirationChanged =
         expirationDate.getTime() !== selectedIngredient.expires?.getTime();
+
+      let notificationMessage = `${ingredient.name} has been updated in your inventory.`;
 
       if (expirationChanged) {
         // Cancel old notification if it exists
@@ -335,38 +353,47 @@ export default function Inventory() {
           }
         }
 
-        // Schedule new notification
+        // Clean up old alerts from database
+        await NotificationService.cleanupOldAlertsForIngredient(
+          selectedIngredient.$id
+        );
+
+        // Schedule new notification (this will also create new alert in database)
         try {
           const newNotificationId =
-            await NotificationService.scheduleIngredientExpirationNotification({
-              $id: selectedIngredient.$id,
-              name: payload.name,
-              expires: expirationDate,
-            });
+            await NotificationService.scheduleIngredientExpirationNotification(
+              {
+                $id: selectedIngredient.$id,
+                name: payload.name!,
+                expires: expirationDate,
+              },
+              user!.$id
+            );
 
           if (newNotificationId) {
             payload.notificationId = newNotificationId;
             payload.notificationScheduled = true;
+            notificationMessage = `${ingredient.name} has been updated. Notification rescheduled for new expiry date.`;
             console.log("🔔 Scheduled new notification:", newNotificationId);
           } else {
             payload.notificationId = undefined;
             payload.notificationScheduled = false;
-            console.log("⚠️ Failed to schedule new notification");
+            notificationMessage = `${ingredient.name} has been updated. (Too close to expiration for notification)`;
+            console.log("⚠️ No notification scheduled - expires too soon");
           }
         } catch (error) {
           console.error("Failed to schedule new notification:", error);
           payload.notificationId = undefined;
           payload.notificationScheduled = false;
+          notificationMessage = `${ingredient.name} has been updated. (Notification rescheduling failed)`;
         }
       }
 
       await editIngredient(selectedIngredient.$id, payload);
-      const successMessage = expirationChanged
-        ? `${ingredient.name} has been updated. Notification rescheduled for new expiry date.`
-        : `${ingredient.name} has been updated in your inventory.`;
+
       showMessage({
         message: "Ingredient Updated",
-        description: successMessage,
+        description: notificationMessage,
         type: "success",
       });
     } catch (error) {
@@ -378,7 +405,24 @@ export default function Inventory() {
       });
     } finally {
       handleCloseSheet();
+      setIsSubmitting(false);
     }
+  };
+
+  const showAlertForDelete = async (ingredient: AppwriteIngredient) => {
+    setSelectedIngredient(ingredient);
+    Alert.alert(
+      "Delete Ingredient",
+      "Are you sure you want to delete this ingredient? This action cannot be undone.",
+      [
+        {text: "Cancel", style: "cancel"},
+        {
+          text: "Delete",
+          style: "destructive",
+          onPress: () => confirmDelete(ingredient),
+        },
+      ]
+    );
   };
 
   const onEditClick = async (ingredient: AppwriteIngredient) => {
@@ -503,11 +547,11 @@ export default function Inventory() {
             </Pressable>
           </View>
           <FlatList
-            data={ingredients}
+            data={sortedIngredients}
             renderItem={({item}) => (
               <InventoryCard
                 ingredient={item}
-                handleDelete={handleDeleteIngredient}
+                handleDelete={showAlertForDelete}
                 handleEdit={onEditClick}
               />
             )}
@@ -566,6 +610,9 @@ export default function Inventory() {
                 Ingredient Name
               </Text>
               <BottomSheetTextInput
+                ref={nameInputRef}
+                returnKeyType="next"
+                onSubmitEditing={() => quantityInputRef.current?.focus()}
                 value={ingredient.name}
                 onChangeText={(value) => onFormChange("name", value)}
                 placeholder="Enter ingredient name"
@@ -588,6 +635,9 @@ export default function Inventory() {
               </Text>
               <View className="flex-row border border-gray-200 bg-gray-50 rounded-xl">
                 <BottomSheetTextInput
+                  ref={quantityInputRef}
+                  returnKeyType="next"
+                  onSubmitEditing={() => costInputRef.current?.focus()}
                   value={ingredient.quantity}
                   onChangeText={(value) => {
                     value = value.replace(/[^0-9.]/g, "");
@@ -606,15 +656,16 @@ export default function Inventory() {
                   <Picker
                     selectedValue={ingredient.unit}
                     onValueChange={(value) => onFormChange("unit", value)}
-                    style={{height: 55}}
-                    itemStyle={{fontSize: 16}}
+                    style={{height: 55, color: "#6b7280"}}
+                    itemStyle={{fontSize: 16, color: "black"}}
                     enabled={!isEditing}
+                    dropdownIconColor="#6b7280"
                   >
                     <Picker.Item label="Select Unit" value="" enabled={false} />
                     <Picker.Item label="Kilogram (kg)" value="kg" />
                     <Picker.Item label="Liter (L)" value="liter" />
                     <Picker.Item label="Gram (g)" value="gram" />
-                    <Picker.Item label="Milliliter (ml)" value="milliliter" />
+                    <Picker.Item label="Milliliter (ml)" value="ml" />
                     <Picker.Item label="Piece" value="piece" />
                   </Picker>
                 </View>
@@ -633,6 +684,9 @@ export default function Inventory() {
                 Cost Per Unit
               </Text>
               <BottomSheetTextInput
+                ref={costInputRef}
+                returnKeyType="next"
+                onSubmitEditing={() => stockInputRef.current?.focus()}
                 value={ingredient.cost}
                 placeholder="Enter cost"
                 className="p-4 text-gray-900 border border-gray-200 bg-gray-50 rounded-xl"
@@ -657,6 +711,7 @@ export default function Inventory() {
                 Current Stock
               </Text>
               <BottomSheetTextInput
+                ref={stockInputRef}
                 value={
                   ingredient.unit === "piece"
                     ? ingredient.quantity
@@ -725,10 +780,10 @@ export default function Inventory() {
               {isEditing ? (
                 <Pressable
                   onPress={handleEditIngredient}
-                  disabled={loading}
+                  disabled={loading || isSubmitting}
                   className="flex-1 py-4 bg-emerald-500 rounded-xl active:bg-emerald-600"
                 >
-                  {loading ? (
+                  {isSubmitting || loading ? (
                     <ActivityIndicator color="white" size="small" />
                   ) : (
                     <Text className="font-medium text-center text-white">
@@ -739,10 +794,10 @@ export default function Inventory() {
               ) : (
                 <Pressable
                   onPress={handleAddIngredient}
-                  disabled={loading}
+                  disabled={loading || isSubmitting}
                   className="flex-1 py-4 bg-emerald-500 rounded-xl active:bg-emerald-600"
                 >
-                  {loading ? (
+                  {isSubmitting || loading ? (
                     <ActivityIndicator color="white" size="small" />
                   ) : (
                     <Text className="font-medium text-center text-white">

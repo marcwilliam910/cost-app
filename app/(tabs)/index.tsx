@@ -1,23 +1,14 @@
 import RecipeCardSkeleton from "@/components/skeletons/recipeCardSkeleton";
 import {useAuth} from "@/context/AuthContext";
 import {useIngredients} from "@/context/IngredientsContext";
-import {useRecipes} from "@/context/RecipesContext";
+import {AppwriteRecipe, useRecipes} from "@/context/RecipesContext";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import {LinearGradient} from "expo-linear-gradient";
-import * as Notifications from "expo-notifications";
 import {router} from "expo-router";
-import {
-  Button,
-  FlatList,
-  Pressable,
-  ScrollView,
-  Text,
-  View,
-} from "react-native";
+import {FlatList, Pressable, ScrollView, Text, View} from "react-native";
 import {useSafeAreaInsets} from "react-native-safe-area-context";
 import useRecipeCost from "../hooks/useRecipe";
 import {AppwriteIngredient} from "./inventory";
-import {AppwriteRecipe} from "./recipes";
 
 export default function Dashboard() {
   const {user} = useAuth();
@@ -35,7 +26,8 @@ export default function Dashboard() {
     const diffDays = Math.ceil(
       (expiry.getTime() - today.getTime()) / (1000 * 60 * 60 * 24)
     );
-    return diffDays <= 7; // expiring in 7 days
+
+    return diffDays <= 3 && diffDays >= -3;
   });
 
   // last 3 recipes by createdAt
@@ -46,24 +38,24 @@ export default function Dashboard() {
     )
     .slice(0, 3);
 
-  // Test ingredient expiration notification
-  const testIngredientNotification = async () => {
-    await Notifications.scheduleNotificationAsync({
-      content: {
-        title: "🚨 Ingredient Expiring Soon!",
-        body: "Test Tomatoes expires in 3 days (Dec 25, 2024)",
-        data: {
-          ingredientId: "test-123",
-          type: "expiration_alert",
-        },
-        sound: "default",
-      },
-      trigger: {
-        type: Notifications.SchedulableTriggerInputTypes.DATE,
-        date: new Date(Date.now() + 3 * 1000), // 3 seconds from now
-      },
-    });
-  };
+  // // Test ingredient expiration notification
+  // const testIngredientNotification = async () => {
+  //   await Notifications.scheduleNotificationAsync({
+  //     content: {
+  //       title: "🚨 Ingredient Expiring Soon!",
+  //       body: "Test Tomatoes expires in 3 days (Dec 25, 2024)",
+  //       data: {
+  //         ingredientId: "test-123",
+  //         type: "expiration_alert",
+  //       },
+  //       sound: "default",
+  //     },
+  //     trigger: {
+  //       type: Notifications.SchedulableTriggerInputTypes.DATE,
+  //       date: new Date(Date.now() + 3 * 1000), // 3 seconds from now
+  //     },
+  //   });
+  // };
 
   return (
     <ScrollView
@@ -97,11 +89,6 @@ export default function Dashboard() {
             Smart Costing & Inventory Tracker
           </Text>
         </LinearGradient>
-
-        <Button
-          title="Test Ingredient Notification"
-          onPress={testIngredientNotification}
-        />
 
         {/* Quick Stats */}
         <View className="flex-row gap-4">
