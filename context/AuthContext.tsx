@@ -7,13 +7,13 @@ import {
 } from "@/lib/services/authService";
 import {createContext, useContext, useEffect, useState} from "react";
 
-interface User extends UserData {
+export interface User extends UserData {
   accountId: string;
 }
 
 interface AuthContextType {
   user: User | null;
-  setUser: (user: User | null) => void;
+  setUser: React.Dispatch<React.SetStateAction<User | null>>;
   isLoading: boolean;
   setIsLoading: (loading: boolean) => void;
   login: (email: string, password: string) => Promise<{success: boolean}>;
@@ -47,6 +47,7 @@ export const AuthProvider = ({children}: {children: React.ReactNode}) => {
           email: result.userData.email,
           businessName: result.userData.businessName,
           accountId: result.userData.accountId,
+          isNotifEnabled: result.userData.isNotifEnabled,
           $createdAt: result.userData.$createdAt,
           $updatedAt: result.userData.$updatedAt,
         });
@@ -69,6 +70,7 @@ export const AuthProvider = ({children}: {children: React.ReactNode}) => {
           email: result.userData.email,
           businessName: result.userData.businessName,
           accountId: result.userData.accountId,
+          isNotifEnabled: result.userData.isNotifEnabled,
           $createdAt: result.userData.$createdAt,
           $updatedAt: result.userData.$updatedAt,
         });
@@ -107,6 +109,7 @@ export const AuthProvider = ({children}: {children: React.ReactNode}) => {
         name,
         email,
         businessName,
+        isNotifEnabled: false,
         accountId: userData.accountId,
         $createdAt: userData.$createdAt,
         $updatedAt: userData.$updatedAt,

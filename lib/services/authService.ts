@@ -8,6 +8,7 @@ export interface UserData {
   email: string;
   businessName: string;
   accountId: string;
+  isNotifEnabled: boolean;
   $createdAt: string;
   $updatedAt: string;
 }
@@ -70,6 +71,7 @@ export const getUserData = async (
         email: doc.email,
         businessName: doc.business_name,
         accountId: doc.accountId,
+        isNotifEnabled: doc.isNotifEnabled,
         $createdAt: doc.$createdAt,
         $updatedAt: doc.$updatedAt,
       };

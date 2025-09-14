@@ -49,6 +49,9 @@ const IngredientSelectionCard = ({
             onChangeText={(text) => updateQuantity(ingredient.$id, text)}
             placeholder="0"
             keyboardType="decimal-pad"
+            spellCheck={false}
+            autoComplete="off"
+            autoCorrect={false}
             className="w-12 mr-2 text-xs text-center bg-white border border-gray-300 rounded"
           />
           <Text className="text-xs text-gray-500">{ingredient.unit}</Text>

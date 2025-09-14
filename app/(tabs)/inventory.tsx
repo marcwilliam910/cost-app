@@ -101,7 +101,6 @@ export function validateIngredient(
 }
 
 export default function Inventory() {
-  const snapPoints = useMemo(() => ["90%"], []);
   const addInventorySheetRef = useRef<BottomSheet>(null);
   const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
   const [ingredient, setIngredient] = useState<Ingredient>({
@@ -514,7 +513,6 @@ export default function Inventory() {
             </Text>
           </Pressable>
           {/* Enhanced Tips Section */}
-          {/* Enhanced Tips Section */}
           <View className="w-full p-4 mt-8 border rounded-lg bg-amber-50 border-amber-200">
             <View className="flex-row items-start gap-3">
               <View className="items-center justify-center w-8 h-8 rounded-full bg-amber-200">
@@ -573,7 +571,7 @@ export default function Inventory() {
         keyboardBlurBehavior="restore"
         android_keyboardInputMode="adjustPan"
         enableDynamicSizing={false}
-        snapPoints={snapPoints}
+        snapPoints={["90%"]}
         onClose={() => {
           Keyboard.dismiss();
           cleanInputFields();
@@ -582,10 +580,7 @@ export default function Inventory() {
         backdropComponent={renderBackdrop}
       >
         <BottomSheetScrollView
-          className="flex-1 px-6 py-4 mb-20"
-          contentContainerStyle={{
-            paddingBottom: Platform.OS === "ios" ? 100 : 50,
-          }}
+          className="flex-1 px-6 py-4"
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
@@ -637,6 +632,9 @@ export default function Inventory() {
                 <BottomSheetTextInput
                   ref={quantityInputRef}
                   returnKeyType="next"
+                  spellCheck={false}
+                  autoComplete="off"
+                  autoCorrect={false}
                   onSubmitEditing={() => costInputRef.current?.focus()}
                   value={ingredient.quantity}
                   onChangeText={(value) => {
@@ -692,6 +690,9 @@ export default function Inventory() {
                 className="p-4 text-gray-900 border border-gray-200 bg-gray-50 rounded-xl"
                 placeholderTextColor="#9ca3af"
                 keyboardType="numeric"
+                spellCheck={false}
+                autoComplete="off"
+                autoCorrect={false}
                 onChangeText={(value) => {
                   value = value.replace(/[^0-9.]/g, "");
                   onFormChange("cost", value);
@@ -722,6 +723,9 @@ export default function Inventory() {
                 editable={ingredient.unit !== "piece"}
                 placeholderTextColor="#9ca3af"
                 keyboardType="numeric"
+                spellCheck={false}
+                autoComplete="off"
+                autoCorrect={false}
                 onChangeText={(value) => {
                   value = value.replace(/[^0-9.]/g, "");
 
@@ -776,7 +780,10 @@ export default function Inventory() {
               }
             </View>
             {/* Action Buttons */}
-            <View className="gap-3">
+            <View
+              className="gap-3"
+              style={{marginBottom: Platform.OS === "ios" ? 170 : 130}}
+            >
               {isEditing ? (
                 <Pressable
                   onPress={handleEditIngredient}

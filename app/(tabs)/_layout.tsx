@@ -67,6 +67,7 @@ export default function TabLayout() {
       <Header />
       <Tabs
         screenOptions={({route}) => ({
+          tabBarHideOnKeyboard: true,
           headerShown: false,
           tabBarIcon: ({focused}) => {
             const iconName = getIconName(route.name);

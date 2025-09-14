@@ -98,7 +98,6 @@ export default function Recipes() {
   const usableHeight = height - insets.top - insets.bottom;
   // Bottom Sheet refs and state
   const addRecipeSheetRef = useRef<BottomSheet>(null);
-  const snapPoints = useMemo(() => ["90%"], []);
   const setSheetIndex = useBottomSheetBackHandler(addRecipeSheetRef);
   const [isEditing, setIsEditing] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -419,11 +418,11 @@ export default function Recipes() {
         index={-1}
         // Add these props for better keyboard handling:
         keyboardBehavior="extend"
-        keyboardBlurBehavior="restore"
         android_keyboardInputMode="adjustPan"
+        keyboardBlurBehavior="restore"
         onChange={setSheetIndex}
+        snapPoints={["90%"]}
         enableDynamicSizing={false}
-        snapPoints={snapPoints}
         onClose={() => {
           Keyboard.dismiss();
           cleanInputFields();
@@ -432,10 +431,7 @@ export default function Recipes() {
         backdropComponent={renderBackdrop}
       >
         <BottomSheetScrollView
-          className="flex-1 px-6 py-4 mb-20"
-          contentContainerStyle={{
-            paddingBottom: Platform.OS === "ios" ? 100 : 50,
-          }}
+          className="flex-1 px-6 py-4"
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
           nestedScrollEnabled={true}
@@ -482,6 +478,9 @@ export default function Recipes() {
                 onChangeText={(text) => onFormChange("servings", text)}
                 placeholder="e.g. 8"
                 keyboardType="numeric"
+                spellCheck={false}
+                autoComplete="off"
+                autoCorrect={false}
                 className="p-4 text-gray-900 border border-gray-200 bg-gray-50 rounded-xl"
                 placeholderTextColor="#9ca3af"
               />
@@ -649,7 +648,10 @@ export default function Recipes() {
             </View>
 
             {/* Action Buttons */}
-            <View className="gap-3">
+            <View
+              className="gap-3"
+              style={{marginBottom: Platform.OS === "ios" ? 170 : 130}}
+            >
               {isEditing ? (
                 <Pressable
                   onPress={handleEditRecipe}

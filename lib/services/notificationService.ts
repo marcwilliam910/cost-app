@@ -33,6 +33,64 @@ class NotificationService {
     return await Notifications.getPermissionsAsync();
   }
 
+  // NEW METHOD: Get current permission status
+  async getPermissionStatus() {
+    try {
+      const {status} = await Notifications.getPermissionsAsync();
+      return status; // returns 'granted', 'denied', or 'undetermined'
+    } catch (error) {
+      console.error("Failed to get permission status:", error);
+      return "undetermined";
+    }
+  }
+
+  // NEW METHOD: Check if notifications are actually enabled
+  async areNotificationsEnabled() {
+    const status = await this.getPermissionStatus();
+    return status === "granted";
+  }
+
+  // NEW METHOD: Disable notifications (cancel all and cleanup)
+  // Replace the existing disableNotifications method with this:
+  async disableNotifications() {
+    try {
+      // Cancel all scheduled notifications
+      await this.cancelAllNotifications();
+
+      // Note: We cannot programmatically disable notification permissions
+      // The user would need to go to device settings to revoke permissions
+
+      console.log("📴 All scheduled notifications cancelled");
+    } catch (error) {
+      console.error("Failed to disable notifications:", error);
+    }
+  }
+
+  // NEW METHOD: Cleanup all alerts for a user
+  async cleanupAllAlertsForUser(userId: string) {
+    try {
+      const alerts = await databases.listDocuments(
+        appwriteConfig.databaseId,
+        "alerts",
+        [Query.equal("userId", userId)]
+      );
+
+      for (const alert of alerts.documents) {
+        await databases.deleteDocument(
+          appwriteConfig.databaseId,
+          "alerts",
+          alert.$id
+        );
+      }
+
+      console.log(
+        `📋 Cleaned up ${alerts.documents.length} alerts for user ${userId}`
+      );
+    } catch (error) {
+      console.error("Failed to cleanup user alerts:", error);
+    }
+  }
+
   async registerForPushNotifications() {
     let token;
 
@@ -56,7 +114,7 @@ class NotificationService {
       }
 
       if (finalStatus !== "granted") {
-        alert("Failed to get push token for push notification!");
+        console.error("Failed to get push token for push notification!");
         return null;
       }
 
@@ -66,7 +124,7 @@ class NotificationService {
         })
       ).data;
     } else {
-      alert("Must use physical device for Push Notifications");
+      console.error("Must use physical device for Push Notifications");
     }
 
     return token;

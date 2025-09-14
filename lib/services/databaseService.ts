@@ -104,6 +104,7 @@ export async function getExpiringIngredients(
       quantity: Number(doc.quantity),
       cost: Number(doc.cost),
       expires: new Date(doc.expires),
+      $createdAt: new Date(doc.$createdAt),
     })
   );
 

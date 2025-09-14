@@ -6,6 +6,7 @@ import React, {useEffect, useState} from "react";
 import {
   ActivityIndicator,
   Alert,
+  AppState,
   Keyboard,
   Linking,
   Modal,
@@ -19,7 +20,7 @@ import NotificationService from "../lib/services/notificationService";
 
 const Header = () => {
   const [modalVisible, setModalVisible] = useState(false);
-  const {user, logout, isLoading, setUser} = useAuth();
+  const {user, logout, setUser, isLoading} = useAuth();
   const [notificationsEnabled, setNotificationsEnabled] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -28,14 +29,59 @@ const Header = () => {
     business_name: user?.businessName || "",
   });
 
-  // Add this useEffect to check initial notification status
   useEffect(() => {
     const checkNotificationStatus = async () => {
-      const {status} = await NotificationService.getPermissionsAsync();
-      setNotificationsEnabled(status === "granted");
+      // Get user preference from database first
+      const userPreference = user?.isNotifEnabled ?? false;
+
+      // Check system permissions
+      const systemEnabled = await NotificationService.areNotificationsEnabled();
+
+      // Toggle is ON only if both user wants it AND system allows it
+      const finalStatus = userPreference && systemEnabled;
+
+      setNotificationsEnabled(finalStatus);
     };
-    checkNotificationStatus();
-  }, []);
+
+    if (user) {
+      // Only check if user is loaded
+      checkNotificationStatus();
+    }
+
+    const subscription = AppState.addEventListener("change", (nextAppState) => {
+      if (nextAppState === "active" && user) {
+        checkNotificationStatus();
+      }
+    });
+
+    return () => subscription?.remove();
+  }, [user?.isNotifEnabled]); // Re-run when user preference changes
+
+  useEffect(() => {
+    const requestInitialPermissions = async () => {
+      if (!user) return; // Wait for user to be loaded
+
+      const {status} = await NotificationService.getPermissionsAsync();
+
+      if (status === "undetermined") {
+        // First time opening the app - request permissions
+        const token = await NotificationService.registerForPushNotifications();
+        if (token) {
+          // Update user preference in database to true
+          await updateUserNotificationPreference(true);
+        }
+      }
+
+      // Sync toggle state based on user preference + system permission
+      const userPreference = user.isNotifEnabled ?? false;
+      const systemEnabled = await NotificationService.areNotificationsEnabled();
+      setNotificationsEnabled(userPreference && systemEnabled);
+    };
+
+    if (user) {
+      requestInitialPermissions();
+    }
+  }, [user]); // Run when user is loaded
 
   const handleEditClick = () => {
     setIsEditing(true);
@@ -73,29 +119,46 @@ const Header = () => {
   };
 
   const handleNotificationsToggle = async () => {
-    if (notificationsEnabled) {
-      // Turn off notifications
-      await NotificationService.cancelAllNotifications();
-      setNotificationsEnabled(false);
-    } else {
-      // Turn on notifications - request permissions
-      const token = await NotificationService.registerForPushNotifications();
-      if (token) {
-        setNotificationsEnabled(true);
+    setLoading(true);
+    try {
+      if (notificationsEnabled) {
+        await NotificationService.disableNotifications();
+        await updateUserNotificationPreference(false);
+        setNotificationsEnabled(false);
       } else {
-        // Permission denied, open settings
-        Alert.alert(
-          "Notifications Disabled",
-          "Please enable notifications in your device settings to receive expiration alerts.",
-          [
-            {text: "Cancel", style: "cancel"},
-            {
-              text: "Open Settings",
-              onPress: () => Linking.openSettings(),
-            },
-          ]
-        );
+        const currentStatus = await NotificationService.getPermissionStatus();
+
+        if (currentStatus === "denied") {
+          Alert.alert(
+            "Notifications Disabled",
+            "Please enable notifications in your device settings to receive expiration alerts.",
+            [
+              {text: "Cancel", style: "cancel"},
+              {text: "Open Settings", onPress: () => Linking.openSettings()},
+            ]
+          );
+          return; // still exits, but setLoading must run in finally
+        }
+
+        const token = await NotificationService.registerForPushNotifications();
+        if (token) {
+          await updateUserNotificationPreference(true);
+          setNotificationsEnabled(true);
+        }
       }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const updateUserNotificationPreference = async (enabled: boolean) => {
+    try {
+      await updateDocument("users", user!.$id, {isNotifEnabled: enabled});
+
+      // Update local user state if you have a context/global state
+      setUser((prev) => (prev ? {...prev, isNotifEnabled: enabled} : prev));
+    } catch (error) {
+      console.error("Failed to update notification preference:", error);
     }
   };
 
@@ -129,6 +192,15 @@ const Header = () => {
             </Text>
           </View>
         </View>
+
+        {loading && (
+          // show loading line with color back and forth
+          <View className="flex-row items-center justify-center gap-2 mb-5">
+            <View className="w-2.5 h-2.5 bg-green-500 rounded-full animate-bounce" />
+            <View className="w-2.5 h-2.5 bg-green-400 rounded-full animate-bounce delay-150" />
+            <View className="w-2.5 h-2.5 bg-green-300 rounded-full animate-bounce delay-300" />
+          </View>
+        )}
 
         <Pressable
           className="flex-row items-center justify-start w-full px-6 py-4 mb-3 border border-gray-200 bg-gray-50 rounded-xl"
