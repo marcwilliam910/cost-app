@@ -39,13 +39,13 @@
       [
         "expo-notifications",
         {
-          "icon": "./assets/logo.png",
+          "icon": "./assets/notif_icon.png",
           "color": "#ffffff"
         }
       ]
     ],
     "notification": {
-      "icon": "./assets/logo.png",
+      "icon": "./assets/notif_icon.png",
       "color": "#ffffff",
       "iosDisplayInForeground": true
     },
