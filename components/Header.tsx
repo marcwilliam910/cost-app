@@ -207,7 +207,7 @@ const Header = () => {
           onPress={handleEditClick}
           style={({pressed}) => ({
             backgroundColor: pressed ? "#f3f4f6" : "#f9fafb",
-            transform: [{scale: pressed ? 0.98 : 1}],
+            transform: [{scale: pressed ? 0.95 : 1}],
           })}
         >
           <View className="flex items-center justify-center mr-3">

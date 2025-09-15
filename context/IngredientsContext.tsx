@@ -1,5 +1,4 @@
 import {AppwriteIngredient} from "@/app/(tabs)/inventory";
-import {AppwriteRecipe} from "@/app/(tabs)/recipes";
 import {
   createDocument,
   deleteDocument,
@@ -10,6 +9,7 @@ import {subscribeUserIngredients} from "@/lib/services/ingredientsSubscriptionSe
 import {createContext, useContext, useEffect, useState} from "react";
 import {Models} from "react-native-appwrite";
 import {useAuth} from "./AuthContext";
+import {AppwriteRecipe} from "./RecipesContext";
 
 type ContextType = {
   ingredients: AppwriteIngredient[];
@@ -17,6 +17,7 @@ type ContextType = {
   editIngredient: (id: string, data: any) => Promise<Models.Document>;
   deleteIngredient: (id: string, userId: string) => Promise<void>;
   loading: boolean;
+  initialFetchIngredients: () => Promise<void>;
 };
 
 // Helper function to transform documents consistently
@@ -45,6 +46,17 @@ export function IngredientsProvider({children}: {children: React.ReactNode}) {
   const [loading, setLoading] = useState(true);
   const {user} = useAuth();
 
+  async function initialFetchIngredients() {
+    const ingredientsRes = await getTableData(
+      "ingredients",
+      user?.$id as string
+    );
+
+    const ingredients = ingredientsRes.map(transformIngredientDoc);
+
+    setIngredients(ingredients);
+  }
+
   useEffect(() => {
     let unsubscribe: (() => void) | null = null;
 
@@ -52,26 +64,7 @@ export function IngredientsProvider({children}: {children: React.ReactNode}) {
       try {
         setLoading(true);
         // Initial fetch
-        const ingredientsRes = await getTableData(
-          "ingredients",
-          user?.$id as string
-        );
-
-        const ingredients = ingredientsRes.map((doc) => ({
-          $id: doc.$id,
-          name: doc.name,
-          stock: Number(doc.stock),
-          unit: doc.unit,
-          userId: doc.userId,
-          quantity: Number(doc.quantity),
-          cost: Number(doc.cost),
-          expires: new Date(doc.expires), // convert to Date
-          notificationId: doc.notificationId,
-          notificationScheduled: doc.notificationScheduled,
-          $createdAt: new Date(doc.$createdAt),
-        }));
-
-        setIngredients(ingredients);
+        await initialFetchIngredients();
 
         // Subscribe
         unsubscribe = subscribeUserIngredients(user!.$id, (doc, event) => {
@@ -161,6 +154,7 @@ export function IngredientsProvider({children}: {children: React.ReactNode}) {
         deleteIngredient,
         loading,
         editIngredient,
+        initialFetchIngredients,
       }}
     >
       {children}

@@ -27,6 +27,7 @@ type RecipeContextType = {
   addRecipe: (data: any) => Promise<Models.Document>;
   deleteRecipe: (id: string) => Promise<void>;
   editRecipe: (id: string, data: any) => Promise<Models.Document>;
+  initialFetchRecipes: () => Promise<void>;
 };
 
 const RecipeContext = createContext<RecipeContextType | undefined>(undefined);
@@ -66,18 +67,24 @@ export default function RecipeContextProvider({
     );
   }, [recipes]);
 
+  async function initialFetchRecipes() {
+    // Initial fetch
+    const recipesRes = await getTableData("recipes", user?.$id as string);
+
+    // Transform documents consistently
+    const recipes = recipesRes.map(transformRecipeDoc);
+    setRecipes(recipes);
+  }
+
   useEffect(() => {
     let unsubscribe: (() => void) | null = null;
 
     async function setupRecipesSubscription() {
       try {
         setLoading(true);
-        // Initial fetch
-        const recipesRes = await getTableData("recipes", user?.$id as string);
 
-        // Transform documents consistently
-        const recipes = recipesRes.map(transformRecipeDoc);
-        setRecipes(recipes);
+        // Initial fetch
+        await initialFetchRecipes();
 
         // Subscribe
         unsubscribe = subscribeUserRecipes(user!.$id, (doc, event) => {
@@ -139,6 +146,7 @@ export default function RecipeContextProvider({
         addRecipe,
         deleteRecipe,
         editRecipe,
+        initialFetchRecipes,
       }}
     >
       {children}

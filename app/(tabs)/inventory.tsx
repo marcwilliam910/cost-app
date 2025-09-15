@@ -21,6 +21,7 @@ import {
   Keyboard,
   Platform,
   Pressable,
+  RefreshControl,
   Text,
   TouchableOpacity,
   useWindowDimensions,
@@ -120,6 +121,7 @@ export default function Inventory() {
     loading,
     deleteIngredient,
     editIngredient,
+    initialFetchIngredients,
   } = useIngredients();
   const setSheetIndex = useBottomSheetBackHandler(addInventorySheetRef);
   const [selectedIngredient, setSelectedIngredient] =
@@ -210,20 +212,21 @@ export default function Inventory() {
       console.log(`✅ Ingredient added with ID: ${res?.$id}`);
 
       if (res?.$id) {
-        // Don't manually add to state - let the real-time subscription handle it
-        // This prevents the duplicate key warning
-
         try {
           // Schedule notification
-          const notificationId =
-            await NotificationService.scheduleIngredientExpirationNotification(
-              {
-                $id: res.$id,
-                name: payload.name,
-                expires: expirationDate,
-              },
-              user!.$id
-            );
+          let notificationId = null;
+
+          if (user?.isNotifEnabled) {
+            notificationId =
+              await NotificationService.scheduleIngredientExpirationNotification(
+                {
+                  $id: res.$id,
+                  name: payload.name,
+                  expires: expirationDate,
+                },
+                user!.$id
+              );
+          }
 
           if (notificationId) {
             // Update the document with notification info
@@ -545,6 +548,15 @@ export default function Inventory() {
             </Pressable>
           </View>
           <FlatList
+            refreshControl={
+              <RefreshControl
+                refreshing={loading}
+                onRefresh={initialFetchIngredients}
+                tintColor="#007AFF" // iOS spinner color
+                colors={["#007AFF"]} // Android spinner color
+                progressBackgroundColor="#ffffff"
+              />
+            }
             data={sortedIngredients}
             renderItem={({item}) => (
               <InventoryCard

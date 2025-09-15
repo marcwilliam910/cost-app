@@ -18,6 +18,7 @@ import {
   Keyboard,
   Platform,
   Pressable,
+  RefreshControl,
   Text,
   TouchableOpacity,
   useWindowDimensions,
@@ -79,7 +80,14 @@ export function validateRecipe(
 }
 
 export default function Recipes() {
-  const {recipes, loading, addRecipe, deleteRecipe, editRecipe} = useRecipes();
+  const {
+    recipes,
+    loading,
+    addRecipe,
+    deleteRecipe,
+    editRecipe,
+    initialFetchRecipes,
+  } = useRecipes();
   const {ingredients} = useIngredients();
   const [isCustomProfit, setIsCustomProfit] = useState(false);
   const [customProfit, setCustomProfit] = useState("");
@@ -395,6 +403,15 @@ export default function Recipes() {
 
           {/* Recipe List */}
           <FlatList
+            refreshControl={
+              <RefreshControl
+                refreshing={loading}
+                onRefresh={initialFetchRecipes}
+                tintColor="#007AFF" // iOS spinner color
+                colors={["#007AFF"]} // Android spinner color
+                progressBackgroundColor="#ffffff"
+              />
+            }
             data={sortedRecipes}
             renderItem={({item}) => (
               <RecipeCard
