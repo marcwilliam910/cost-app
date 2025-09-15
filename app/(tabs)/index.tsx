@@ -229,7 +229,7 @@ const ExpiringCard = ({ingredient}: {ingredient: AppwriteIngredient}) => {
         amountColor: "text-red-700",
         expireColor: "text-red-600",
       };
-    } else if (daysUntilExpiry <= 3) {
+    } else if (daysUntilExpiry <= 2) {
       // 0-3 days (including today) - RED (critical)
       return {
         borderColor: "bg-red-50 border-red-200",
@@ -241,7 +241,7 @@ const ExpiringCard = ({ingredient}: {ingredient: AppwriteIngredient}) => {
         expireColor: "text-red-600",
       };
     } else {
-      // More than 3 days - YELLOW (warning)
+      // Within 3 days - YELLOW (warning)
       return {
         borderColor: "bg-yellow-50 border-yellow-300",
         iconBg: "bg-yellow-100",

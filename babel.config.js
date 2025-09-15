@@ -3,10 +3,18 @@ module.exports = function (api) {
   return {
     presets: [
       ["babel-preset-expo", {jsxImportSource: "nativewind"}],
-      "nativewind/babel", // ✅ stays in presets for v4
+      "nativewind/babel",
     ],
     plugins: [
-      "react-native-reanimated/plugin", // ✅ must be last
+      // force ignore any auto-injected worklets plugin
+      // no "react-native-worklets/plugin" here
+      "react-native-reanimated/plugin",
+    ],
+    overrides: [
+      {
+        test: /expo-router[\/\\]entry\.js/,
+        plugins: [], // override to strip any auto-injected plugins
+      },
     ],
   };
 };
