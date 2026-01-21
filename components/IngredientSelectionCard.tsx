@@ -23,7 +23,7 @@ const IngredientSelectionCard = ({
       {/* Selection Checkbox */}
       <Pressable
         onPress={() => toggleIngredient(ingredient.$id)}
-        className="flex-row items-center flex-1 gap-3 active:scale-105"
+        className="flex-row items-center flex-1 gap-3 active:opacity-50"
       >
         <Ionicons
           name={isSelected ? "checkbox" : "checkbox-outline"}

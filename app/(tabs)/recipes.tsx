@@ -7,7 +7,6 @@ import BottomSheet, {
   BottomSheetBackdrop,
   BottomSheetFlatList,
   BottomSheetScrollView,
-  BottomSheetTextInput,
 } from "@gorhom/bottom-sheet";
 import {useFocusEffect} from "expo-router";
 import {useCallback, useMemo, useRef, useState} from "react";
@@ -20,6 +19,7 @@ import {
   Pressable,
   RefreshControl,
   Text,
+  TextInput,
   TouchableOpacity,
   useWindowDimensions,
   View,
@@ -45,7 +45,7 @@ type RecipeErrors = {
 
 export function validateRecipe(
   input: RecipeInput,
-  setErrors: (errors: RecipeErrors) => void
+  setErrors: (errors: RecipeErrors) => void,
 ): boolean {
   const errors: RecipeErrors = {};
   let isValid = true;
@@ -116,7 +116,7 @@ export default function Recipes() {
   // Sort recipes by creation date (most recent first)
   const sortedRecipes = useMemo(() => {
     return [...recipes].sort(
-      (a, b) => b.createdAt.getTime() - a.createdAt.getTime()
+      (a, b) => b.createdAt.getTime() - a.createdAt.getTime(),
     );
   }, [recipes]);
 
@@ -169,7 +169,7 @@ export default function Recipes() {
       Object.entries(selectedIngredients).map(([key, value]) => [
         key,
         Number(value),
-      ])
+      ]),
     );
 
     const input: RecipeInput = {
@@ -236,7 +236,7 @@ export default function Recipes() {
       [
         {text: "Cancel", style: "cancel"},
         {text: "Delete", style: "destructive", onPress: confirmDelete},
-      ]
+      ],
     );
   };
 
@@ -246,7 +246,7 @@ export default function Recipes() {
       Object.entries(selectedIngredients).map(([key, value]) => [
         key,
         Number(value),
-      ])
+      ]),
     );
 
     const input: RecipeInput = {
@@ -302,8 +302,8 @@ export default function Recipes() {
         Object.entries(editingRecipe.ingredients).map(([key, value]) => [
           key,
           value.toString(),
-        ])
-      )
+        ]),
+      ),
     );
     handleOpenSheet();
   };
@@ -316,7 +316,7 @@ export default function Recipes() {
     useCallback(() => {
       cleanInputFields();
       addRecipeSheetRef.current?.close();
-    }, [])
+    }, []),
   );
 
   const renderBackdrop = useCallback(
@@ -328,7 +328,7 @@ export default function Recipes() {
         opacity={0.5}
       />
     ),
-    []
+    [],
   );
 
   if (loading) {
@@ -454,9 +454,9 @@ export default function Recipes() {
           nestedScrollEnabled={true}
         >
           {/* Sheet Header */}
-          <View className="flex-row items-center justify-between px-4 pb-4">
+          <View className="flex-row items-center justify-between pb-4 pr-4">
             <Text className="text-xl font-semibold text-gray-900">
-              Add New Recipe
+              {isEditing ? "Edit Recipe" : "Add Recipe"}
             </Text>
             <Pressable onPress={handleCloseSheet} className="p-2 -mr-2">
               <Ionicons name="close" size={24} color="#6b7280" />
@@ -470,7 +470,7 @@ export default function Recipes() {
               <Text className="text-sm font-medium text-gray-700">
                 Recipe Name
               </Text>
-              <BottomSheetTextInput
+              <TextInput
                 returnKeyType="next"
                 onSubmitEditing={() => servingsInputRef.current?.focus()}
                 value={newRecipe.name}
@@ -489,7 +489,7 @@ export default function Recipes() {
               <Text className="text-sm font-medium text-gray-700">
                 Number of Servings
               </Text>
-              <BottomSheetTextInput
+              <TextInput
                 ref={servingsInputRef}
                 value={newRecipe.servings}
                 onChangeText={(text) => onFormChange("servings", text)}
@@ -562,7 +562,7 @@ export default function Recipes() {
                   {isCustomProfit && (
                     <>
                       <Text className="font-bold text-gray-700">=</Text>
-                      <BottomSheetTextInput
+                      <TextInput
                         value={customProfit}
                         onChangeText={(text) => {
                           onFormChange("targetProfit", text);
@@ -612,7 +612,7 @@ export default function Recipes() {
                         color="#9CA3AF"
                         style={{marginRight: 8}}
                       />
-                      <BottomSheetTextInput
+                      <TextInput
                         placeholder="Search ingredients..."
                         placeholderTextColor="#9CA3AF"
                         className="flex-1 text-gray-900"
@@ -630,7 +630,7 @@ export default function Recipes() {
                       data={ingredients.filter((ingredient) =>
                         ingredient.name
                           .toLowerCase()
-                          .includes(searchQuery.toLowerCase())
+                          .includes(searchQuery.toLowerCase()),
                       )}
                       keyExtractor={(item) => item.$id}
                       renderItem={({item: ingredient}) => (

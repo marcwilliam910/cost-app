@@ -120,15 +120,15 @@ export default function LoginScreen() {
                 {/* Logo */}
 
                 <Image
-                  source={require("../../assets/logo.png")}
-                  style={{width: 100, height: 120}}
-                  contentFit="contain"
+                  source={require("../../assets/new-icon.png")}
+                  style={{width: 150, height: 140}}
+                  contentFit="cover"
                 />
 
                 {/* Header */}
                 <View className="items-center gap-2">
                   <Text className="text-2xl font-bold text-gray-900">
-                    Grow a Business
+                    Kwenta
                   </Text>
                   <Text className="text-base text-center text-gray-600 ">
                     Smart Costing & Inventory Tracker

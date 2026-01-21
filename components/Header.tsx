@@ -135,7 +135,7 @@ const Header = () => {
             [
               {text: "Cancel", style: "cancel"},
               {text: "Open Settings", onPress: () => Linking.openSettings()},
-            ]
+            ],
           );
           return; // still exits, but setLoading must run in finally
         }
@@ -396,12 +396,12 @@ const Header = () => {
       <View className="flex-row items-center justify-between p-3 pl-1 border-b border-gray-300">
         <View className="flex-row items-center">
           <Image
-            source={require("../assets/logo.png")}
+            source={require("../assets/new-icon.png")}
             style={{width: 55, height: 50}}
-            contentFit="contain"
+            contentFit="cover"
           />
           <View>
-            <Text className="text-lg font-bold">Grow a Business</Text>
+            <Text className="text-lg font-bold">Kwenta</Text>
             <Text className="text-xs text-gray-500">
               Track • Control • Grow
             </Text>

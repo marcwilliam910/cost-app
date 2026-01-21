@@ -8,7 +8,6 @@ import Ionicons from "@expo/vector-icons/Ionicons";
 import BottomSheet, {
   BottomSheetBackdrop,
   BottomSheetScrollView,
-  BottomSheetTextInput,
 } from "@gorhom/bottom-sheet";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import {Picker} from "@react-native-picker/picker";
@@ -23,6 +22,7 @@ import {
   Pressable,
   RefreshControl,
   Text,
+  TextInput,
   TouchableOpacity,
   useWindowDimensions,
   View,
@@ -68,7 +68,7 @@ export type IngredientErrors = Partial<Record<keyof IngredientInput, string>>;
 
 export function validateIngredient(
   input: IngredientInput,
-  setErrors: any
+  setErrors: any,
 ): Boolean {
   const errors: IngredientErrors = {};
   let isValid = true;
@@ -141,7 +141,7 @@ export default function Inventory() {
 
   const sortedIngredients = useMemo(() => {
     return [...ingredients].sort(
-      (a, b) => b.$createdAt.getTime() - a.$createdAt.getTime()
+      (a, b) => b.$createdAt.getTime() - a.$createdAt.getTime(),
     );
   }, [ingredients]);
 
@@ -186,7 +186,7 @@ export default function Inventory() {
           cost: Number(ingredient.cost),
           expires: ingredient.expires,
         },
-        setErrors
+        setErrors,
       )
     )
       return;
@@ -224,14 +224,14 @@ export default function Inventory() {
                   name: payload.name,
                   expires: expirationDate,
                 },
-                user!.$id
+                user!.$id,
               );
           }
 
           if (notificationId) {
             // Update the document with notification info
             console.log(
-              `🔔 Updating ingredient with notification ID: ${notificationId}`
+              `🔔 Updating ingredient with notification ID: ${notificationId}`,
             );
             await updateIngredientNotification(res.$id, notificationId);
 
@@ -278,7 +278,7 @@ export default function Inventory() {
       // Use the cleanup method from NotificationService
       await NotificationService.cleanupNotificationForIngredient(
         ingredientToDelete.$id,
-        ingredientToDelete.notificationId
+        ingredientToDelete.notificationId,
       );
 
       await deleteIngredient(ingredientToDelete.$id, user?.$id as string);
@@ -312,7 +312,7 @@ export default function Inventory() {
           cost: Number(ingredient.cost),
           expires: ingredient.expires,
         },
-        setErrors
+        setErrors,
       )
     )
       return;
@@ -344,11 +344,11 @@ export default function Inventory() {
         if (selectedIngredient.notificationId) {
           try {
             await NotificationService.cancelNotification(
-              selectedIngredient.notificationId
+              selectedIngredient.notificationId,
             );
             console.log(
               "🗑️ Cancelled old notification:",
-              selectedIngredient.notificationId
+              selectedIngredient.notificationId,
             );
           } catch (error) {
             console.error("Failed to cancel old notification:", error);
@@ -357,7 +357,7 @@ export default function Inventory() {
 
         // Clean up old alerts from database
         await NotificationService.cleanupOldAlertsForIngredient(
-          selectedIngredient.$id
+          selectedIngredient.$id,
         );
 
         // Schedule new notification (this will also create new alert in database)
@@ -369,7 +369,7 @@ export default function Inventory() {
                 name: payload.name!,
                 expires: expirationDate,
               },
-              user!.$id
+              user!.$id,
             );
 
           if (newNotificationId) {
@@ -423,7 +423,7 @@ export default function Inventory() {
           style: "destructive",
           onPress: () => confirmDelete(ingredient),
         },
-      ]
+      ],
     );
   };
 
@@ -431,7 +431,7 @@ export default function Inventory() {
     setSelectedIngredient(ingredient);
     setIsEditing(true);
     const selectedIngredient = ingredients.find(
-      (r) => r.$id === ingredient.$id
+      (r) => r.$id === ingredient.$id,
     );
     if (!selectedIngredient) return;
 
@@ -451,7 +451,7 @@ export default function Inventory() {
     useCallback(() => {
       cleanInputFields();
       addInventorySheetRef.current?.close();
-    }, [])
+    }, []),
   );
 
   useEffect(() => {
@@ -469,7 +469,7 @@ export default function Inventory() {
         opacity={0.5}
       />
     ),
-    []
+    [],
   );
 
   if (loading) {
@@ -616,7 +616,7 @@ export default function Inventory() {
               <Text className="text-sm font-medium text-gray-700">
                 Ingredient Name
               </Text>
-              <BottomSheetTextInput
+              <TextInput
                 ref={nameInputRef}
                 returnKeyType="next"
                 onSubmitEditing={() => quantityInputRef.current?.focus()}
@@ -641,7 +641,7 @@ export default function Inventory() {
                 Unit
               </Text>
               <View className="flex-row border border-gray-200 bg-gray-50 rounded-xl">
-                <BottomSheetTextInput
+                <TextInput
                   ref={quantityInputRef}
                   returnKeyType="next"
                   spellCheck={false}
@@ -693,7 +693,7 @@ export default function Inventory() {
               <Text className="text-sm font-medium text-gray-700">
                 Cost Per Unit
               </Text>
-              <BottomSheetTextInput
+              <TextInput
                 ref={costInputRef}
                 returnKeyType="next"
                 onSubmitEditing={() => stockInputRef.current?.focus()}
@@ -723,7 +723,7 @@ export default function Inventory() {
               <Text className="text-sm font-medium text-gray-700">
                 Current Stock
               </Text>
-              <BottomSheetTextInput
+              <TextInput
                 ref={stockInputRef}
                 value={
                   ingredient.unit === "piece"

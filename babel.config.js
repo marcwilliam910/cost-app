@@ -6,15 +6,7 @@ module.exports = function (api) {
       "nativewind/babel",
     ],
     plugins: [
-      // force ignore any auto-injected worklets plugin
-      // no "react-native-worklets/plugin" here
-      "react-native-reanimated/plugin",
-    ],
-    overrides: [
-      {
-        test: /expo-router[\/\\]entry\.js/,
-        plugins: [], // override to strip any auto-injected plugins
-      },
+      "react-native-reanimated/plugin", // Only keep this
     ],
   };
 };

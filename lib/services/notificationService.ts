@@ -72,19 +72,19 @@ class NotificationService {
       const alerts = await databases.listDocuments(
         appwriteConfig.databaseId,
         "alerts",
-        [Query.equal("userId", userId)]
+        [Query.equal("userId", userId)],
       );
 
       for (const alert of alerts.documents) {
         await databases.deleteDocument(
           appwriteConfig.databaseId,
           "alerts",
-          alert.$id
+          alert.$id,
         );
       }
 
       console.log(
-        `📋 Cleaned up ${alerts.documents.length} alerts for user ${userId}`
+        `📋 Cleaned up ${alerts.documents.length} alerts for user ${userId}`,
       );
     } catch (error) {
       console.error("Failed to cleanup user alerts:", error);
@@ -143,7 +143,7 @@ class NotificationService {
           Query.equal("userId", userId),
           Query.equal("isRead", false),
           Query.lessThanEqual("expirationDate", cutoff.toISOString()), // <= 3 days
-        ]
+        ],
       );
 
       return alerts.total;
@@ -154,7 +154,7 @@ class NotificationService {
   }
   async storeAlertInDatabase(
     ingredient: Partial<AppwriteIngredient>,
-    userId: string
+    userId: string,
   ) {
     try {
       const alert = await databases.createDocument(
@@ -169,7 +169,7 @@ class NotificationService {
           message: `${ingredient.name} expires in 3 days`,
           expirationDate: ingredient.expires?.toISOString(),
           isRead: false,
-        }
+        },
       );
       console.log(`📋 Stored alert in database for ${ingredient.name}`);
       return alert;
@@ -181,18 +181,18 @@ class NotificationService {
 
   async scheduleIngredientExpirationNotification(
     ingredient: Partial<AppwriteIngredient>,
-    userId: string
+    userId: string,
   ) {
     if (!ingredient.expires) return null;
 
     const expirationDate = new Date(ingredient.expires);
     // Calculate alert date: 3 days before expiration
-    // const alertDate = new Date(
-    //   expirationDate.getTime() - 3 * 24 * 60 * 60 * 1000
-    // );
+    const alertDate = new Date(
+      expirationDate.getTime() - 3 * 24 * 60 * 60 * 1000,
+    );
 
     // for testing, 1 minute only
-    const alertDate = new Date(Date.now() + 1 * 60 * 1000);
+    // const alertDate = new Date(Date.now() + 1 * 60 * 1000);
 
     // Don't schedule notification if alert date is in the past
     if (alertDate <= new Date()) return null;
@@ -219,7 +219,7 @@ class NotificationService {
       });
 
       console.log(
-        `🔔 Scheduled notification for ${ingredient.name} on ${alertDate.toLocaleString()}`
+        `🔔 Scheduled notification for ${ingredient.name} on ${alertDate.toLocaleString()}`,
       );
 
       // 2. Store alert in database - THIS IS THE CALL YOU'RE LOOKING FOR!
@@ -258,7 +258,7 @@ class NotificationService {
           Query.equal("userId", userId),
           Query.orderDesc("$createdAt"),
           Query.limit(50),
-        ]
+        ],
       );
       return alerts.documents as unknown as Alert[];
     } catch (error) {
@@ -276,7 +276,7 @@ class NotificationService {
         {
           isRead: true,
           readAt: new Date().toISOString(),
-        }
+        },
       );
     } catch (error) {
       console.error("Failed to mark alert as read:", error);
@@ -286,7 +286,7 @@ class NotificationService {
   // Helper method to clean up notifications for deleted ingredients
   async cleanupNotificationForIngredient(
     ingredientId: string,
-    notificationId?: string
+    notificationId?: string,
   ) {
     if (notificationId) {
       await this.cancelNotification(notificationId);
@@ -297,18 +297,18 @@ class NotificationService {
       const alerts = await databases.listDocuments(
         appwriteConfig.databaseId,
         "alerts",
-        [Query.equal("ingredientId", ingredientId)]
+        [Query.equal("ingredientId", ingredientId)],
       );
 
       for (const alert of alerts.documents) {
         await databases.deleteDocument(
           appwriteConfig.databaseId,
           "alerts",
-          alert.$id
+          alert.$id,
         );
       }
       console.log(
-        `📋 Cleaned up ${alerts.documents.length} alerts for ingredient ${ingredientId}`
+        `📋 Cleaned up ${alerts.documents.length} alerts for ingredient ${ingredientId}`,
       );
     } catch (error) {
       console.error("Failed to cleanup alerts for deleted ingredient:", error);
@@ -321,18 +321,18 @@ class NotificationService {
       const alerts = await databases.listDocuments(
         appwriteConfig.databaseId,
         "alerts",
-        [Query.equal("ingredientId", ingredientId)]
+        [Query.equal("ingredientId", ingredientId)],
       );
 
       for (const alert of alerts.documents) {
         await databases.deleteDocument(
           appwriteConfig.databaseId,
           "alerts",
-          alert.$id
+          alert.$id,
         );
       }
       console.log(
-        `📋 Cleaned up ${alerts.documents.length} old alerts for rescheduling ingredient ${ingredientId}`
+        `📋 Cleaned up ${alerts.documents.length} old alerts for rescheduling ingredient ${ingredientId}`,
       );
     } catch (error) {
       console.error("Failed to cleanup old alerts for rescheduling:", error);

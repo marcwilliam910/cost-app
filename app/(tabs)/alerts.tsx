@@ -39,7 +39,7 @@ export default function Alerts(): JSX.Element {
     if (!user?.$id) return;
 
     const userAlerts = await NotificationService.getAlertsFromDatabase(
-      user.$id
+      user.$id,
     );
 
     // Filter alerts to only show those that are actually 3 days or less from expiration
@@ -49,7 +49,7 @@ export default function Alerts(): JSX.Element {
 
       const expirationDate = new Date(alert.expirationDate);
       const daysUntilExpiry = Math.ceil(
-        (expirationDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)
+        (expirationDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24),
       );
 
       // Only show alerts for ingredients that expire in 3 days or less (including expired)
@@ -77,15 +77,13 @@ export default function Alerts(): JSX.Element {
   const markAsRead = async (alertId: string): Promise<void> => {
     setLoadingMark(true);
     await NotificationService.markAlertAsRead(alertId);
-    // will bring this back when i change the 1 minute notif testing
-    // setAlerts((alerts: Alert[]) =>
-    //   alerts.map((a) => (a.$id === alertId ? {...a, isRead: true} : a))
-    // );
+    setAlerts((alerts: Alert[]) =>
+      alerts.map((a) => (a.$id === alertId ? {...a, isRead: true} : a)),
+    );
     setUnreadCount((count: number) => count - 1);
     setLoadingMark(false);
   };
 
-  // remove unreadCount dependency when i update the notif testing
   useEffect(() => {
     const loadAlerts = async () => {
       setIsFetching(true);
@@ -94,7 +92,7 @@ export default function Alerts(): JSX.Element {
     };
 
     loadAlerts();
-  }, [user, unreadCount]);
+  }, [user]);
 
   if (isFetching) {
     return (
@@ -252,7 +250,7 @@ function AlertCard({
       onPress={() => {
         if (!alert.isRead) markAsRead(alert.$id);
       }}
-      className={`p-4 rounded-xl border-l-4 ${getBorderStyle()} active:scale-95`}
+      className={`p-4 rounded-xl border-l-4 ${getBorderStyle()} active:opacity-90`}
     >
       <View className="flex-row items-start justify-between">
         {/* Content */}
